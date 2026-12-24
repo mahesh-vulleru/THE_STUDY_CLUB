@@ -1,0 +1,21 @@
+@import "tailwindcss";
+
+@theme {
+  --color-forest: #26382B;
+  --color-deep-green: #17251D;
+  --color-cream: #F5F0E6;
+  --color-gold: #B89550;
+  --color-ink: #292B28;
+  --font-serif: "Cormorant Garamond", Georgia, Cambria, "Times New Roman", Times, serif;
+  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
+:root {
+  font-family: var(--font-sans);
+  color: #292B28;
+  background-color: #F5F0E6;
+}
+
+h1, h2, h3, .font-editorial {
+  font-family: var(--font-serif);
+}

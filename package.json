@@ -1,0 +1,19 @@
+{
+  "name": "the-study-club",
+  "version": "1.0.0",
+  "private": true,
+  "description": "THE STUDY CLUB – Premium Student Workspace, Reading Library & Innovation Hub",
+  "scripts": {
+    "dev": "concurrently -n \"CLIENT,SERVER\" -c \"green,blue\" \"npm --prefix client run dev\" \"npm --prefix server run dev\"",
+    "dev:client": "npm --prefix client run dev",
+    "dev:server": "npm --prefix server run dev",
+    "build": "npm --prefix server run build && npm --prefix client run build",
+    "test": "npm --prefix server run test && npm --prefix client run test",
+    "lint": "npm --prefix server run lint && npm --prefix client run lint",
+    "typecheck": "npm --prefix server run typecheck && npm --prefix client run typecheck",
+    "install:all": "npm install && npm --prefix server install && npm --prefix client install"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2"
+  }
+}
