@@ -7,6 +7,7 @@ import {
   bookingIdParamSchema,
   createBookingSchema,
   createSubscriptionSchema,
+  paymentIdParamSchema,
   rescheduleBookingSchema,
   seatAvailabilitySchema,
 } from './student.validator';
@@ -30,5 +31,8 @@ router.get('/bookings', studentController.getBookings);
 router.post('/bookings', validate(createBookingSchema), studentController.createBooking);
 router.patch('/bookings/:id', validate(rescheduleBookingSchema), studentController.rescheduleBooking);
 router.delete('/bookings/:id', validate(bookingIdParamSchema), studentController.cancelBooking);
+
+router.get('/payments', studentController.getPayments);
+router.get('/receipts/:id', validate(paymentIdParamSchema), studentController.getReceipt);
 
 export default router;

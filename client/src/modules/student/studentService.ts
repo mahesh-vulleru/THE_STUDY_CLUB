@@ -8,6 +8,8 @@ import {
   StudentBookingItem,
   StudentMembershipResponse,
   StudentOverview,
+  StudentPaymentItem,
+  StudentReceipt,
   StudentSpace,
   StudentSubscriptionItem,
   UpdateProfilePayload,
@@ -101,5 +103,34 @@ export const studentService = {
       ApiEnvelope<{ booking: { id: string; reference: string; status: string } }>
     >(`/student/bookings/${id}`);
     return res.data.data.booking;
+  },
+
+  async getPayments(): Promise<StudentPaymentItem[]> {
+    const res = await apiClient.get<ApiEnvelope<{ payments: StudentPaymentItem[] }>>(
+      '/student/payments'
+    );
+    return res.data.data.payments;
+  },
+
+  async getReceipt(paymentId: string): Promise<StudentReceipt> {
+    const res = await apiClient.get<ApiEnvelope<{ receipt: StudentReceipt }>>(
+      `/student/receipts/${paymentId}`
+    );
+    return res.data.data.receipt;
+  },
+
+  async downloadReceiptText(paymentId: string, receiptNumber: string): Promise<void> {
+    const res = await apiClient.get(`/student/receipts/${paymentId}`, {
+      params: { format: 'text' },
+      responseType: 'blob',
+    });
+    const url = window.URL.createObjectURL(new Blob([res.data], { type: 'text/plain' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.setAttribute('download', `${receiptNumber}.txt`);
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.URL.revokeObjectURL(url);
   },
 };
