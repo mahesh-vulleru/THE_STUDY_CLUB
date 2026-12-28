@@ -8,6 +8,7 @@ import {
   bookingIdParamSchema,
   createBookingSchema,
   createInviteSchema,
+  createLostFoundSchema,
   createReviewSchema,
   createSubscriptionSchema,
   createTicketSchema,
@@ -15,6 +16,7 @@ import {
   eventIdParamSchema,
   lockerIdParamSchema,
   logPomodoroSchema,
+  lostFoundIdParamSchema,
   notificationIdParamSchema,
   paymentIdParamSchema,
   rescheduleBookingSchema,
@@ -99,5 +101,9 @@ router.delete('/lockers/:id', validate(lockerIdParamSchema), studentController.c
 router.get('/invites', studentController.getInvites);
 router.post('/bookings/:id/invite', validate(createInviteSchema), studentController.inviteBuddy);
 router.patch('/invites/:id/respond', validate(respondInviteSchema), studentController.respondInvite);
+
+router.get('/lost-found', studentController.getLostFound);
+router.post('/lost-found', validate(createLostFoundSchema), studentController.createLostFound);
+router.patch('/lost-found/:id/resolve', validate(lostFoundIdParamSchema), studentController.resolveLostFound);
 
 export default router;

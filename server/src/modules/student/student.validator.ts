@@ -180,3 +180,18 @@ export const respondInviteSchema = z.object({
     status: z.enum(['ACCEPTED', 'DECLINED']),
   }),
 });
+
+export const createLostFoundSchema = z.object({
+  body: z.object({
+    kind: z.enum(['LOST', 'FOUND']),
+    title: z.string().trim().min(2).max(100),
+    description: z.string().trim().min(5).max(500),
+    location: z.string().trim().min(2).max(120),
+  }),
+});
+
+export const lostFoundIdParamSchema = z.object({
+  params: z.object({
+    id: z.string().regex(objectIdRegex, 'Invalid item ID'),
+  }),
+});
