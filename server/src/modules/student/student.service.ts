@@ -19,6 +19,7 @@ import { Space } from '../../models/Space';
 import { Subscription } from '../../models/Subscription';
 import { AppError } from '../../utils/AppError';
 import { EventRsvp } from './eventRsvp.model';
+import { FavoriteSeat } from './favoriteSeat.model';
 
 export const getStudentOverview = async (userId: string) => {
   const userObjectId = new Types.ObjectId(userId);
@@ -925,4 +926,38 @@ export const getStudentDigitalPass = async (userId: string) => {
         }
       : null,
   };
+};
+
+export const getFavoriteSeats = async (userId: string) => {
+  const favorites = await FavoriteSeat.find({ user: new Types.ObjectId(userId) })
+    .sort({ createdAt: -1 })
+    .populate('space', 'name floor category')
+    .populate('seat', 'seatCode hasPowerOutlet isQuietZone status');
+
+  return favorites.map((f) => ({
+    id: f._id.toString(),
+    space: f.space,
+    seat: f.seat,
+  }));
+};
+
+export const addFavoriteSeat = async (userId: string, seatId: string) => {
+  const seat = await Seat.findById(seatId);
+  if (!seat) throw new AppError('Seat not found.', 404);
+
+  const fav = await FavoriteSeat.findOneAndUpdate(
+    { user: new Types.ObjectId(userId), seat: seat._id },
+    { user: new Types.ObjectId(userId), space: seat.space, seat: seat._id },
+    { upsert: true, new: true }
+  );
+
+  return { id: fav._id.toString(), seatId: seat._id.toString(), spaceId: seat.space.toString() };
+};
+
+export const removeFavoriteSeat = async (userId: string, seatId: string) => {
+  await FavoriteSeat.findOneAndDelete({
+    user: new Types.ObjectId(userId),
+    seat: new Types.ObjectId(seatId),
+  });
+  return { seatId, removed: true };
 };

@@ -63,3 +63,9 @@ export const eventIdParamSchema = z.object({
     id: z.string().regex(objectIdRegex, 'Invalid event ID'),
   }),
 });
+
+export const seatIdParamSchema = z.object({
+  params: z.object({
+    seatId: z.string().regex(objectIdRegex, 'Invalid seat ID'),
+  }),
+});

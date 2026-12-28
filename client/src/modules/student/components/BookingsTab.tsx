@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Armchair, Calendar, CheckCircle2, Clock, Zap } from 'lucide-react';
+import { Armchair, Calendar, CheckCircle2, Clock, Star, Zap } from 'lucide-react';
 import { Card } from '../../../components/ui/Card';
 import { Badge } from '../../../components/ui/Badge';
 import { Button } from '../../../components/ui/Button';
@@ -9,6 +9,7 @@ import { EmptyState } from '../../../components/ui/EmptyState';
 import { ErrorState } from '../../../components/ui/ErrorState';
 import { studentService } from '../studentService';
 import {
+  FavoriteSeatItem,
   SeatAvailabilityItem,
   SeatAvailabilityState,
   StudentBookingItem,
@@ -62,6 +63,7 @@ export const BookingsTab: React.FC<{ onChanged?: () => void }> = ({ onChanged })
 
   const [scope, setScope] = useState<'upcoming' | 'past' | 'cancelled'>('upcoming');
   const [bookings, setBookings] = useState<StudentBookingItem[]>([]);
+  const [favorites, setFavorites] = useState<FavoriteSeatItem[]>([]);
 
   const [isLoadingSpaces, setIsLoadingSpaces] = useState(true);
   const [isLoadingSeats, setIsLoadingSeats] = useState(false);
@@ -136,9 +138,32 @@ export const BookingsTab: React.FC<{ onChanged?: () => void }> = ({ onChanged })
     }
   }, [scope]);
 
+  const loadFavorites = useCallback(async () => {
+    try {
+      setFavorites(await studentService.getFavoriteSeats());
+    } catch {
+      setFavorites([]);
+    }
+  }, []);
+
+  const favoriteSeatIds = useMemo(
+    () => new Set(favorites.map((f) => f.seat?._id)),
+    [favorites]
+  );
+
+  const toggleFavorite = async (seatId: string) => {
+    if (favoriteSeatIds.has(seatId)) {
+      await studentService.removeFavoriteSeat(seatId);
+    } else {
+      await studentService.addFavoriteSeat(seatId);
+    }
+    await loadFavorites();
+  };
+
   useEffect(() => {
     loadSpaces();
-  }, [loadSpaces]);
+    loadFavorites();
+  }, [loadSpaces, loadFavorites]);
 
   useEffect(() => {
     loadSeats();
@@ -303,6 +328,24 @@ export const BookingsTab: React.FC<{ onChanged?: () => void }> = ({ onChanged })
           </div>
         )}
 
+        {favorites.length > 0 && (
+          <div className="mt-4 flex flex-wrap items-center gap-2">
+            <span className="flex items-center gap-1 text-xs font-semibold text-stone-500">
+              <Star className="h-3.5 w-3.5 fill-[#B89550] text-[#B89550]" /> Favorites:
+            </span>
+            {favorites.map((fav) => (
+              <button
+                key={fav.id}
+                type="button"
+                onClick={() => setSelectedSpaceId(fav.space._id)}
+                className="rounded-full border border-[#B89550]/40 bg-[#F5F0E6] px-2.5 py-0.5 text-xs font-medium text-[#17251D] hover:bg-[#B89550]/20 cursor-pointer"
+              >
+                {fav.space.name} · {fav.seat.seatCode}
+              </button>
+            ))}
+          </div>
+        )}
+
         <div className="mt-6">
           {spaces.length === 0 ? (
             <EmptyState
@@ -355,9 +398,25 @@ export const BookingsTab: React.FC<{ onChanged?: () => void }> = ({ onChanged })
         {selectedSeat && (
           <div className="mt-5 flex flex-wrap items-end justify-between gap-4 rounded-xl border border-stone-200 bg-[#F5F0E6]/60 p-4">
             <div className="flex-1 min-w-[200px]">
-              <p className="text-sm font-semibold text-[#17251D]">
-                Selected: Seat {selectedSeat.seatCode} · {SLOTS[slotIndex].label} ({selectedDate})
-              </p>
+              <div className="flex items-center gap-2">
+                <p className="text-sm font-semibold text-[#17251D]">
+                  Selected: Seat {selectedSeat.seatCode} · {SLOTS[slotIndex].label} ({selectedDate})
+                </p>
+                <button
+                  type="button"
+                  onClick={() => toggleFavorite(selectedSeat.id)}
+                  className="inline-flex items-center gap-1 rounded-full border border-stone-300 bg-white px-2 py-0.5 text-xs text-stone-700 hover:bg-stone-50 cursor-pointer"
+                >
+                  <Star
+                    className={`h-3 w-3 ${
+                      favoriteSeatIds.has(selectedSeat.id)
+                        ? 'fill-[#B89550] text-[#B89550]'
+                        : 'text-stone-400'
+                    }`}
+                  />
+                  {favoriteSeatIds.has(selectedSeat.id) ? 'Saved' : 'Save Seat'}
+                </button>
+              </div>
               <Input
                 placeholder="Optional note (e.g. near window)"
                 value={notes}
@@ -438,6 +497,20 @@ export const BookingsTab: React.FC<{ onChanged?: () => void }> = ({ onChanged })
                       </span>
                     </p>
                   </div>
+
+                  {!b.canModify && b.seat && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => {
+                        setSelectedSpaceId(b.space._id);
+                        setSelectedDate(tomorrow);
+                        window.scrollTo({ top: 0, behavior: 'smooth' });
+                      }}
+                    >
+                      Rebook Zone
+                    </Button>
+                  )}
 
                   {b.canModify && (
                     <div className="flex flex-wrap items-center gap-2">

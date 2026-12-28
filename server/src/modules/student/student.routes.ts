@@ -12,6 +12,7 @@ import {
   paymentIdParamSchema,
   rescheduleBookingSchema,
   seatAvailabilitySchema,
+  seatIdParamSchema,
 } from './student.validator';
 
 const router = Router();
@@ -47,5 +48,9 @@ router.post('/events/:id/rsvp', validate(eventIdParamSchema), studentController.
 router.delete('/events/:id/rsvp', validate(eventIdParamSchema), studentController.cancelEventRsvp);
 
 router.get('/pass', studentController.getDigitalPass);
+
+router.get('/favorites/seats', studentController.getFavoriteSeats);
+router.post('/favorites/seats/:seatId', validate(seatIdParamSchema), studentController.addFavoriteSeat);
+router.delete('/favorites/seats/:seatId', validate(seatIdParamSchema), studentController.removeFavoriteSeat);
 
 export default router;
