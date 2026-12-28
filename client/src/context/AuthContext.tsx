@@ -15,6 +15,7 @@ interface AuthContextValue {
     courseOrField?: string;
   }) => Promise<UserProfile>;
   logout: () => Promise<void>;
+  updateUser: (user: UserProfile) => void;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -73,6 +74,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
 
+  const updateUser = (updated: UserProfile) => {
+    setUser(updated);
+  };
+
   return (
     <AuthContext.Provider
       value={{
@@ -82,6 +87,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         login,
         register,
         logout,
+        updateUser,
       }}
     >
       {children}

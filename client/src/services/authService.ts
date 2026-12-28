@@ -8,6 +8,9 @@ export interface UserProfile {
   phone?: string;
   institution?: string;
   courseOrField?: string;
+  avatarUrl?: string;
+  isActive?: boolean;
+  createdAt?: string;
 }
 
 export const authService = {
