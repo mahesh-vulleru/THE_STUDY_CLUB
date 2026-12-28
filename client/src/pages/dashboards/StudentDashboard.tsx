@@ -1,6 +1,13 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { LayoutDashboard, Armchair, CreditCard, Receipt, User } from 'lucide-react';
+import {
+  LayoutDashboard,
+  Armchair,
+  CreditCard,
+  Receipt,
+  CalendarCheck,
+  User,
+} from 'lucide-react';
 import { DashboardShell, NavItem } from '../../components/layout/DashboardShell';
 import { useAuth } from '../../context/AuthContext';
 import { studentService } from '../../modules/student/studentService';
@@ -9,6 +16,7 @@ import { OverviewTab } from '../../modules/student/components/OverviewTab';
 import { MembershipTab } from '../../modules/student/components/MembershipTab';
 import { BookingsTab } from '../../modules/student/components/BookingsTab';
 import { PaymentsTab } from '../../modules/student/components/PaymentsTab';
+import { AttendanceNotificationsTab } from '../../modules/student/components/AttendanceNotificationsTab';
 import { ProfileTab } from '../../modules/student/components/ProfileTab';
 
 const studentNav: NavItem[] = [
@@ -16,10 +24,11 @@ const studentNav: NavItem[] = [
   { label: 'Book a Seat', to: '/dashboard/student?tab=bookings', icon: Armchair },
   { label: 'Membership', to: '/dashboard/student?tab=membership', icon: CreditCard },
   { label: 'Payments', to: '/dashboard/student?tab=payments', icon: Receipt },
+  { label: 'Attendance & Alerts', to: '/dashboard/student?tab=activity', icon: CalendarCheck },
   { label: 'Profile', to: '/dashboard/student?tab=profile', icon: User },
 ];
 
-type TabKey = 'overview' | 'bookings' | 'membership' | 'payments' | 'profile';
+type TabKey = 'overview' | 'bookings' | 'membership' | 'payments' | 'activity' | 'profile';
 
 export const StudentDashboard: React.FC = () => {
   const { user } = useAuth();
@@ -29,6 +38,7 @@ export const StudentDashboard: React.FC = () => {
     rawTab === 'bookings' ||
     rawTab === 'membership' ||
     rawTab === 'payments' ||
+    rawTab === 'activity' ||
     rawTab === 'profile'
       ? rawTab
       : 'overview';
@@ -74,9 +84,11 @@ export const StudentDashboard: React.FC = () => {
               ? 'Browse plans, check your current subscription, and view renewal history.'
               : activeTab === 'payments'
                 ? 'Review transactions, download receipts, or reach billing support.'
-                : activeTab === 'profile'
-                  ? 'Manage your personal details and account status.'
-                  : 'Your Space. Your Focus. Your Future.'}
+                : activeTab === 'activity'
+                  ? 'Track your check-in history and manage notifications.'
+                  : activeTab === 'profile'
+                    ? 'Manage your personal details and account status.'
+                    : 'Your Space. Your Focus. Your Future.'}
         </p>
       </div>
 
@@ -86,6 +98,8 @@ export const StudentDashboard: React.FC = () => {
         <MembershipTab onChanged={loadOverview} />
       ) : activeTab === 'payments' ? (
         <PaymentsTab />
+      ) : activeTab === 'activity' ? (
+        <AttendanceNotificationsTab onChanged={loadOverview} />
       ) : activeTab === 'profile' ? (
         <ProfileTab overview={overview} />
       ) : (

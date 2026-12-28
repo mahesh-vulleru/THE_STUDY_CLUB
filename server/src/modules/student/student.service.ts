@@ -658,3 +658,113 @@ export const getStudentReceipt = async (userId: string, paymentId: string) => {
         : null,
   };
 };
+
+export const getStudentAttendance = async (userId: string) => {
+  const userObjectId = new Types.ObjectId(userId);
+  const bookings = await Booking.find({
+    user: userObjectId,
+    status: {
+      $in: [
+        BOOKING_STATUS.CHECKED_IN,
+        BOOKING_STATUS.COMPLETED,
+        BOOKING_STATUS.NO_SHOW,
+        BOOKING_STATUS.CANCELLED,
+      ],
+    },
+  })
+    .sort({ startTime: -1 })
+    .limit(50)
+    .populate('space', 'name floor category')
+    .populate('seat', 'seatCode');
+
+  const summary = {
+    totalSessions: 0,
+    completed: 0,
+    checkedIn: 0,
+    noShow: 0,
+    cancelled: 0,
+    totalHours: 0,
+  };
+
+  const history = bookings.map((b) => {
+    const durationHours = Math.max(
+      0,
+      Math.round(((b.endTime.getTime() - b.startTime.getTime()) / (1000 * 60 * 60)) * 10) / 10
+    );
+
+    if (b.status === BOOKING_STATUS.COMPLETED) {
+      summary.completed += 1;
+      summary.totalSessions += 1;
+      summary.totalHours += durationHours;
+    } else if (b.status === BOOKING_STATUS.CHECKED_IN) {
+      summary.checkedIn += 1;
+      summary.totalSessions += 1;
+      summary.totalHours += durationHours;
+    } else if (b.status === BOOKING_STATUS.NO_SHOW) {
+      summary.noShow += 1;
+    } else if (b.status === BOOKING_STATUS.CANCELLED) {
+      summary.cancelled += 1;
+    }
+
+    return {
+      id: b._id.toString(),
+      reference: makeBookingRef(b._id.toString()),
+      status: b.status,
+      checkInTime: b.status === BOOKING_STATUS.CHECKED_IN || b.status === BOOKING_STATUS.COMPLETED ? b.startTime : null,
+      checkOutTime: b.status === BOOKING_STATUS.COMPLETED ? b.endTime : null,
+      durationHours,
+      space: b.space,
+      seat: b.seat || null,
+    };
+  });
+
+  summary.totalHours = Math.round(summary.totalHours * 10) / 10;
+
+  return { summary, history };
+};
+
+export const getStudentNotifications = async (userId: string) => {
+  const userObjectId = new Types.ObjectId(userId);
+  const [notifications, unreadCount] = await Promise.all([
+    Notification.find({ user: userObjectId }).sort({ createdAt: -1 }).limit(100),
+    Notification.countDocuments({ user: userObjectId, isRead: false }),
+  ]);
+
+  return {
+    unreadCount,
+    notifications: notifications.map((n) => ({
+      id: n._id.toString(),
+      title: n.title,
+      message: n.message,
+      type: n.type,
+      isRead: n.isRead,
+      link: n.link || null,
+      createdAt: n.createdAt,
+    })),
+  };
+};
+
+export const markNotificationRead = async (userId: string, notificationId: string) => {
+  const notification = await Notification.findOneAndUpdate(
+    { _id: notificationId, user: new Types.ObjectId(userId) },
+    { isRead: true },
+    { new: true }
+  );
+
+  if (!notification) {
+    throw new AppError('Notification not found.', 404);
+  }
+
+  return {
+    id: notification._id.toString(),
+    isRead: notification.isRead,
+  };
+};
+
+export const markAllNotificationsRead = async (userId: string) => {
+  const result = await Notification.updateMany(
+    { user: new Types.ObjectId(userId), isRead: false },
+    { isRead: true }
+  );
+  return { updatedCount: result.modifiedCount };
+};

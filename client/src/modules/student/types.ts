@@ -204,3 +204,41 @@ export interface StudentReceipt {
   };
   supportNote: string | null;
 }
+
+export interface AttendanceRecord {
+  id: string;
+  reference: string;
+  status: string;
+  checkInTime: string | null;
+  checkOutTime: string | null;
+  durationHours: number;
+  space: { _id: string; name: string; floor: string; category: string };
+  seat: { _id: string; seatCode: string } | null;
+}
+
+export interface StudentAttendanceResponse {
+  summary: {
+    totalSessions: number;
+    completed: number;
+    checkedIn: number;
+    noShow: number;
+    cancelled: number;
+    totalHours: number;
+  };
+  history: AttendanceRecord[];
+}
+
+export interface StudentNotificationItem {
+  id: string;
+  title: string;
+  message: string;
+  type: 'INFO' | 'SUCCESS' | 'WARNING' | 'ALERT';
+  isRead: boolean;
+  link: string | null;
+  createdAt: string;
+}
+
+export interface StudentNotificationsResponse {
+  unreadCount: number;
+  notifications: StudentNotificationItem[];
+}

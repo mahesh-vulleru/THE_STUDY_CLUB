@@ -5,8 +5,10 @@ import {
   CreateSubscriptionPayload,
   CreateSubscriptionResponse,
   SeatAvailabilityResponse,
+  StudentAttendanceResponse,
   StudentBookingItem,
   StudentMembershipResponse,
+  StudentNotificationsResponse,
   StudentOverview,
   StudentPaymentItem,
   StudentReceipt,
@@ -132,5 +134,31 @@ export const studentService = {
     link.click();
     link.remove();
     window.URL.revokeObjectURL(url);
+  },
+
+  async getAttendance(): Promise<StudentAttendanceResponse> {
+    const res = await apiClient.get<ApiEnvelope<StudentAttendanceResponse>>('/student/attendance');
+    return res.data.data;
+  },
+
+  async getNotifications(): Promise<StudentNotificationsResponse> {
+    const res = await apiClient.get<ApiEnvelope<StudentNotificationsResponse>>(
+      '/student/notifications'
+    );
+    return res.data.data;
+  },
+
+  async markNotificationRead(id: string): Promise<{ id: string; isRead: boolean }> {
+    const res = await apiClient.patch<ApiEnvelope<{ notification: { id: string; isRead: boolean } }>>(
+      `/student/notifications/${id}/read`
+    );
+    return res.data.data.notification;
+  },
+
+  async markAllNotificationsRead(): Promise<{ updatedCount: number }> {
+    const res = await apiClient.patch<ApiEnvelope<{ updatedCount: number }>>(
+      '/student/notifications/read-all'
+    );
+    return res.data.data;
   },
 };

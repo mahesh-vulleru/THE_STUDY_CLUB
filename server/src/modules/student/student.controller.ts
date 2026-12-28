@@ -169,3 +169,51 @@ export const getReceipt = async (req: AuthRequest, res: Response, next: NextFunc
     next(err);
   }
 };
+
+export const getAttendance = async (req: AuthRequest, res: Response, next: NextFunction) => {
+  try {
+    if (!req.user?.id) return next(new AppError('Authentication required.', 401));
+    const attendance = await studentService.getStudentAttendance(req.user.id);
+    return sendSuccess(res, 200, 'Attendance history fetched successfully.', attendance);
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const getNotifications = async (req: AuthRequest, res: Response, next: NextFunction) => {
+  try {
+    if (!req.user?.id) return next(new AppError('Authentication required.', 401));
+    const data = await studentService.getStudentNotifications(req.user.id);
+    return sendSuccess(res, 200, 'Notifications fetched successfully.', data);
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const markNotificationRead = async (
+  req: AuthRequest,
+  res: Response,
+  next: NextFunction
+) => {
+  try {
+    if (!req.user?.id) return next(new AppError('Authentication required.', 401));
+    const notification = await studentService.markNotificationRead(req.user.id, req.params.id);
+    return sendSuccess(res, 200, 'Notification marked as read.', { notification });
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const markAllNotificationsRead = async (
+  req: AuthRequest,
+  res: Response,
+  next: NextFunction
+) => {
+  try {
+    if (!req.user?.id) return next(new AppError('Authentication required.', 401));
+    const result = await studentService.markAllNotificationsRead(req.user.id);
+    return sendSuccess(res, 200, 'All notifications marked as read.', result);
+  } catch (err) {
+    next(err);
+  }
+};

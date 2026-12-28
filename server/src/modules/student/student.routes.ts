@@ -7,6 +7,7 @@ import {
   bookingIdParamSchema,
   createBookingSchema,
   createSubscriptionSchema,
+  notificationIdParamSchema,
   paymentIdParamSchema,
   rescheduleBookingSchema,
   seatAvailabilitySchema,
@@ -34,5 +35,10 @@ router.delete('/bookings/:id', validate(bookingIdParamSchema), studentController
 
 router.get('/payments', studentController.getPayments);
 router.get('/receipts/:id', validate(paymentIdParamSchema), studentController.getReceipt);
+
+router.get('/attendance', studentController.getAttendance);
+router.get('/notifications', studentController.getNotifications);
+router.patch('/notifications/read-all', studentController.markAllNotificationsRead);
+router.patch('/notifications/:id/read', validate(notificationIdParamSchema), studentController.markNotificationRead);
 
 export default router;
