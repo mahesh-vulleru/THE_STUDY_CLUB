@@ -525,3 +525,41 @@ export const cancelLocker = async (req: AuthRequest, res: Response, next: NextFu
     next(err);
   }
 };
+
+export const inviteBuddy = async (req: AuthRequest, res: Response, next: NextFunction) => {
+  try {
+    if (!req.user?.id) return next(new AppError('Authentication required.', 401));
+    const invite = await studentService.inviteBuddyToBooking(
+      req.user.id,
+      req.params.id,
+      req.body.email
+    );
+    return sendSuccess(res, 201, 'Study buddy invite sent!', { invite });
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const getInvites = async (req: AuthRequest, res: Response, next: NextFunction) => {
+  try {
+    if (!req.user?.id) return next(new AppError('Authentication required.', 401));
+    const data = await studentService.getMyBookingInvites(req.user.id);
+    return sendSuccess(res, 200, 'Booking invites fetched.', data);
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const respondInvite = async (req: AuthRequest, res: Response, next: NextFunction) => {
+  try {
+    if (!req.user?.id) return next(new AppError('Authentication required.', 401));
+    const invite = await studentService.respondToBookingInvite(
+      req.user.id,
+      req.params.id,
+      req.body.status
+    );
+    return sendSuccess(res, 200, `Invite ${invite.status.toLowerCase()}.`, { invite });
+  } catch (err) {
+    next(err);
+  }
+};

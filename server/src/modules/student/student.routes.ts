@@ -7,6 +7,7 @@ import {
   autoRenewSchema,
   bookingIdParamSchema,
   createBookingSchema,
+  createInviteSchema,
   createReviewSchema,
   createSubscriptionSchema,
   createTicketSchema,
@@ -18,6 +19,7 @@ import {
   paymentIdParamSchema,
   rescheduleBookingSchema,
   reserveLockerSchema,
+  respondInviteSchema,
   reviewIdParamSchema,
   seatAvailabilitySchema,
   seatIdParamSchema,
@@ -93,5 +95,9 @@ router.post('/pomodoro', validate(logPomodoroSchema), studentController.logPomod
 router.get('/lockers', studentController.getLockers);
 router.post('/lockers', validate(reserveLockerSchema), studentController.reserveLocker);
 router.delete('/lockers/:id', validate(lockerIdParamSchema), studentController.cancelLocker);
+
+router.get('/invites', studentController.getInvites);
+router.post('/bookings/:id/invite', validate(createInviteSchema), studentController.inviteBuddy);
+router.patch('/invites/:id/respond', validate(respondInviteSchema), studentController.respondInvite);
 
 export default router;
