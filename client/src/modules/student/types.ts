@@ -367,3 +367,24 @@ export interface LockersResponse {
     status: string;
   }>;
 }
+
+export interface BookingInvitesResponse {
+  incoming: Array<{
+    id: string;
+    status: 'PENDING' | 'ACCEPTED' | 'DECLINED';
+    host: { fullName: string; email: string };
+    booking: {
+      startTime: string;
+      endTime: string;
+      space?: { name: string; floor: string };
+      seat?: { seatCode: string };
+    };
+    createdAt: string;
+  }>;
+  sent: Array<{
+    id: string;
+    inviteeEmail: string;
+    status: 'PENDING' | 'ACCEPTED' | 'DECLINED';
+    createdAt: string;
+  }>;
+}
