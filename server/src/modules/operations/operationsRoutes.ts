@@ -5,6 +5,7 @@ import { validate } from '../../middleware/validate';
 import * as operationsController from './operationsController';
 import {
   operationsBookingsQuerySchema,
+  operationsMembersQuerySchema,
   operationsTodayQuerySchema,
 } from './operationsValidator';
 
@@ -25,5 +26,11 @@ router.get(
   validate(operationsBookingsQuerySchema),
   operationsController.getBookings
 );
+router.get(
+  '/members',
+  validate(operationsMembersQuerySchema),
+  operationsController.searchMembers
+);
+router.get('/occupancy', operationsController.getOccupancy);
 
 export default router;

@@ -242,3 +242,43 @@ export interface StudentNotificationsResponse {
   unreadCount: number;
   notifications: StudentNotificationItem[];
 }
+
+export interface StudentEventItem {
+  id: string;
+  title: string;
+  slug: string;
+  description: string;
+  category: string;
+  speaker: string | null;
+  date: string;
+  location: string;
+  capacity: number;
+  seatsLeft: number;
+  isFree: boolean;
+  price: number;
+  status: 'UPCOMING' | 'ONGOING' | 'COMPLETED' | 'CANCELLED';
+  myRsvpStatus: 'CONFIRMED' | 'CANCELLED' | 'ATTENDED' | null;
+  isRegistered: boolean;
+}
+
+export interface StudentDigitalPass {
+  passCode: string;
+  signedToken: string;
+  signature: string;
+  issuedAt: string;
+  expiresAt: string;
+  isActiveMember: boolean;
+  membership: {
+    status: string;
+    endDate: string;
+    plan: { _id: string; name: string; accessHours?: string } | null;
+  } | null;
+  nextBooking: {
+    reference: string | null;
+    status: string;
+    startTime: string;
+    endTime: string;
+    space: { _id: string; name: string; floor: string };
+    seat: { _id: string; seatCode: string } | null;
+  } | null;
+}

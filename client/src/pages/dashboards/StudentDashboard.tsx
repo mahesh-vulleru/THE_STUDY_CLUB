@@ -5,7 +5,9 @@ import {
   Armchair,
   CreditCard,
   Receipt,
+  Calendar,
   CalendarCheck,
+  QrCode,
   User,
 } from 'lucide-react';
 import { DashboardShell, NavItem } from '../../components/layout/DashboardShell';
@@ -17,18 +19,22 @@ import { MembershipTab } from '../../modules/student/components/MembershipTab';
 import { BookingsTab } from '../../modules/student/components/BookingsTab';
 import { PaymentsTab } from '../../modules/student/components/PaymentsTab';
 import { AttendanceNotificationsTab } from '../../modules/student/components/AttendanceNotificationsTab';
+import { EventsTab } from '../../modules/student/components/EventsTab';
+import { DigitalPassTab } from '../../modules/student/components/DigitalPassTab';
 import { ProfileTab } from '../../modules/student/components/ProfileTab';
 
 const studentNav: NavItem[] = [
   { label: 'Overview', to: '/dashboard/student?tab=overview', icon: LayoutDashboard },
   { label: 'Book a Seat', to: '/dashboard/student?tab=bookings', icon: Armchair },
+  { label: 'Digital Pass', to: '/dashboard/student?tab=pass', icon: QrCode },
+  { label: 'Events', to: '/dashboard/student?tab=events', icon: Calendar },
   { label: 'Membership', to: '/dashboard/student?tab=membership', icon: CreditCard },
   { label: 'Payments', to: '/dashboard/student?tab=payments', icon: Receipt },
   { label: 'Attendance & Alerts', to: '/dashboard/student?tab=activity', icon: CalendarCheck },
   { label: 'Profile', to: '/dashboard/student?tab=profile', icon: User },
 ];
 
-type TabKey = 'overview' | 'bookings' | 'membership' | 'payments' | 'activity' | 'profile';
+type TabKey = 'overview' | 'bookings' | 'pass' | 'events' | 'membership' | 'payments' | 'activity' | 'profile';
 
 export const StudentDashboard: React.FC = () => {
   const { user } = useAuth();
@@ -36,6 +42,8 @@ export const StudentDashboard: React.FC = () => {
   const rawTab = searchParams.get('tab');
   const activeTab: TabKey =
     rawTab === 'bookings' ||
+    rawTab === 'pass' ||
+    rawTab === 'events' ||
     rawTab === 'membership' ||
     rawTab === 'payments' ||
     rawTab === 'activity' ||
@@ -94,6 +102,10 @@ export const StudentDashboard: React.FC = () => {
 
       {activeTab === 'bookings' ? (
         <BookingsTab onChanged={loadOverview} />
+      ) : activeTab === 'pass' ? (
+        <DigitalPassTab />
+      ) : activeTab === 'events' ? (
+        <EventsTab />
       ) : activeTab === 'membership' ? (
         <MembershipTab onChanged={loadOverview} />
       ) : activeTab === 'payments' ? (

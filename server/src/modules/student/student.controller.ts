@@ -217,3 +217,43 @@ export const markAllNotificationsRead = async (
     next(err);
   }
 };
+
+export const getEvents = async (req: AuthRequest, res: Response, next: NextFunction) => {
+  try {
+    if (!req.user?.id) return next(new AppError('Authentication required.', 401));
+    const events = await studentService.getStudentEvents(req.user.id);
+    return sendSuccess(res, 200, 'Events fetched successfully.', { events });
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const rsvpEvent = async (req: AuthRequest, res: Response, next: NextFunction) => {
+  try {
+    if (!req.user?.id) return next(new AppError('Authentication required.', 401));
+    const rsvp = await studentService.rsvpStudentEvent(req.user.id, req.params.id);
+    return sendSuccess(res, 201, 'RSVP confirmed successfully.', { rsvp });
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const cancelEventRsvp = async (req: AuthRequest, res: Response, next: NextFunction) => {
+  try {
+    if (!req.user?.id) return next(new AppError('Authentication required.', 401));
+    const rsvp = await studentService.cancelStudentEventRsvp(req.user.id, req.params.id);
+    return sendSuccess(res, 200, 'RSVP cancelled successfully.', { rsvp });
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const getDigitalPass = async (req: AuthRequest, res: Response, next: NextFunction) => {
+  try {
+    if (!req.user?.id) return next(new AppError('Authentication required.', 401));
+    const pass = await studentService.getStudentDigitalPass(req.user.id);
+    return sendSuccess(res, 200, 'Digital pass generated successfully.', { pass });
+  } catch (err) {
+    next(err);
+  }
+};

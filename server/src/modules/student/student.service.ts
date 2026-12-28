@@ -1,13 +1,16 @@
 import crypto from 'crypto';
 import { Types } from 'mongoose';
+import { env } from '../../config/env';
 import {
   BOOKING_STATUS,
+  EVENT_STATUS,
   MEMBERSHIP_STATUS,
   PAYMENT_STATUS,
   SEAT_STATUS,
   SUBSCRIPTION_STATUS,
 } from '../../constants/statuses';
 import { Booking } from '../../models/Booking';
+import { Event } from '../../models/Event';
 import { Membership } from '../../models/Membership';
 import { Notification } from '../../models/Notification';
 import { Payment } from '../../models/Payment';
@@ -15,6 +18,7 @@ import { Seat } from '../../models/Seat';
 import { Space } from '../../models/Space';
 import { Subscription } from '../../models/Subscription';
 import { AppError } from '../../utils/AppError';
+import { EventRsvp } from './eventRsvp.model';
 
 export const getStudentOverview = async (userId: string) => {
   const userObjectId = new Types.ObjectId(userId);
@@ -767,4 +771,158 @@ export const markAllNotificationsRead = async (userId: string) => {
     { isRead: true }
   );
   return { updatedCount: result.modifiedCount };
+};
+
+export const getStudentEvents = async (userId: string) => {
+  const userObjectId = new Types.ObjectId(userId);
+  const events = await Event.find({
+    status: { $in: [EVENT_STATUS.UPCOMING, EVENT_STATUS.ONGOING, EVENT_STATUS.COMPLETED] },
+  })
+    .sort({ date: 1 })
+    .limit(50);
+
+  const eventIds = events.map((e) => e._id);
+  const [counts, myRsvps] = await Promise.all([
+    EventRsvp.aggregate<{ _id: Types.ObjectId; count: number }>([
+      { $match: { event: { $in: eventIds }, status: { $in: ['CONFIRMED', 'ATTENDED'] } } },
+      { $group: { _id: '$event', count: { $sum: 1 } } },
+    ]),
+    EventRsvp.find({ event: { $in: eventIds }, user: userObjectId }),
+  ]);
+
+  const countMap = new Map(counts.map((c) => [c._id.toString(), c.count]));
+  const rsvpMap = new Map(myRsvps.map((r) => [r.event.toString(), r.status]));
+
+  return events.map((e) => {
+    const id = e._id.toString();
+    const rsvpCount = countMap.get(id) || 0;
+    const myStatus = rsvpMap.get(id) || null;
+    return {
+      id,
+      title: e.title,
+      slug: e.slug,
+      description: e.description,
+      category: e.category,
+      speaker: e.speaker || null,
+      date: e.date,
+      location: e.location,
+      capacity: e.capacity,
+      seatsLeft: Math.max(0, e.capacity - rsvpCount),
+      isFree: e.isFree,
+      price: e.price,
+      status: e.status,
+      myRsvpStatus: myStatus,
+      isRegistered: myStatus === 'CONFIRMED' || myStatus === 'ATTENDED',
+    };
+  });
+};
+
+export const rsvpStudentEvent = async (userId: string, eventId: string) => {
+  const userObjectId = new Types.ObjectId(userId);
+  const event = await Event.findById(eventId);
+  if (!event) throw new AppError('Event not found.', 404);
+  if (event.status !== EVENT_STATUS.UPCOMING && event.status !== EVENT_STATUS.ONGOING) {
+    throw new AppError('Registration is closed for this event.', 400);
+  }
+
+  const existing = await EventRsvp.findOne({ event: event._id, user: userObjectId });
+  if (existing && (existing.status === 'CONFIRMED' || existing.status === 'ATTENDED')) {
+    return { eventId, status: existing.status };
+  }
+
+  const confirmedCount = await EventRsvp.countDocuments({
+    event: event._id,
+    status: { $in: ['CONFIRMED', 'ATTENDED'] },
+  });
+  if (confirmedCount >= event.capacity) {
+    throw new AppError('This event is already at full capacity.', 409);
+  }
+
+  const rsvp = existing
+    ? await EventRsvp.findByIdAndUpdate(existing._id, { status: 'CONFIRMED' }, { new: true })
+    : await EventRsvp.create({ event: event._id, user: userObjectId, status: 'CONFIRMED' });
+
+  return {
+    eventId,
+    status: rsvp!.status,
+    title: event.title,
+    date: event.date,
+  };
+};
+
+export const cancelStudentEventRsvp = async (userId: string, eventId: string) => {
+  const rsvp = await EventRsvp.findOneAndUpdate(
+    {
+      event: new Types.ObjectId(eventId),
+      user: new Types.ObjectId(userId),
+      status: 'CONFIRMED',
+    },
+    { status: 'CANCELLED' },
+    { new: true }
+  );
+  if (!rsvp) {
+    throw new AppError('Active RSVP not found for this event.', 404);
+  }
+  return { eventId, status: rsvp.status };
+};
+
+export const getStudentDigitalPass = async (userId: string) => {
+  const userObjectId = new Types.ObjectId(userId);
+  const now = new Date();
+
+  const [activeSub, nextBooking] = await Promise.all([
+    Subscription.findOne({
+      user: userObjectId,
+      status: SUBSCRIPTION_STATUS.ACTIVE,
+      endDate: { $gte: now },
+    })
+      .sort({ endDate: -1 })
+      .populate('membership', 'name accessHours'),
+    Booking.findOne({
+      user: userObjectId,
+      status: { $in: [BOOKING_STATUS.CONFIRMED, BOOKING_STATUS.CHECKED_IN] },
+      endTime: { $gte: now },
+    })
+      .sort({ startTime: 1 })
+      .populate('space', 'name floor')
+      .populate('seat', 'seatCode'),
+  ]);
+
+  const issuedAt = now.toISOString();
+  const expiresAt = new Date(now.getTime() + 15 * 60 * 1000).toISOString();
+  const passCode = `TSC-PASS-${userId.slice(-6).toUpperCase()}`;
+  const bookingRef = nextBooking ? makeBookingRef(nextBooking._id.toString()) : null;
+  const payload = `${passCode}|${userId}|${bookingRef || 'NONE'}|${expiresAt}`;
+  const signature = crypto
+    .createHmac('sha256', env.JWT_ACCESS_SECRET)
+    .update(payload)
+    .digest('hex')
+    .slice(0, 24)
+    .toUpperCase();
+
+  return {
+    passCode,
+    signedToken: `${payload}|${signature}`,
+    signature,
+    issuedAt,
+    expiresAt,
+    isActiveMember: Boolean(activeSub),
+    membership: activeSub
+      ? {
+          status: activeSub.status,
+          endDate: activeSub.endDate,
+          plan: activeSub.membership,
+        }
+      : null,
+    nextBooking: nextBooking
+      ? {
+          reference: bookingRef,
+          status: nextBooking.status,
+          startTime: nextBooking.startTime,
+          endTime: nextBooking.endTime,
+          space: nextBooking.space,
+          seat: nextBooking.seat || null,
+        }
+      : null,
+  };
 };

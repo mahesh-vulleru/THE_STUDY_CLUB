@@ -51,15 +51,19 @@ export interface OperationsBookingsParams {
   date?: string;
   status?: string;
   upcoming?: 'true' | 'false';
+  reference?: string;
+  workspaceId?: string;
 }
 
 export interface OperationsBookingsData {
   date: string;
   lastUpdatedAt: string;
   filters: {
-    date: string;
+    date: string | null;
     statuses: string[];
     upcomingOnly: boolean;
+    reference?: string | null;
+    workspaceId?: string | null;
   };
   total: number;
   bookings: OperationalBookingItem[];
@@ -105,6 +109,38 @@ export interface TodayOperationsOverview {
   arrivals?: TodayArrivalsOverview;
 }
 
+export interface WorkspaceOccupancyItem {
+  id: string;
+  name: string;
+  category: string;
+  floor: string;
+  capacity: number;
+  totalSeats: number;
+  occupiedSeats: number;
+  availableSeats: number;
+  blockedSeats: number;
+  reservedSeats: number;
+  activeCheckIns: number;
+  activeBookings: number;
+  occupancyPercentage: number;
+}
+
+export interface OperationsOccupancyData {
+  lastUpdatedAt: string;
+  overall: {
+    totalSeats: number;
+    occupiedSeats: number;
+    availableSeats: number;
+    blockedSeats: number;
+    reservedSeats: number;
+    operationalSeats: number;
+    activeCheckIns: number;
+    activeBookings: number;
+    occupancyPercentage: number;
+  };
+  workspaces: WorkspaceOccupancyItem[];
+}
+
 interface ApiEnvelope<T> {
   success: boolean;
   message: string;
@@ -130,6 +166,64 @@ export const fetchUpcomingBookings = async (
 ): Promise<OperationsBookingsData> => {
   const response = await apiClient.get<ApiEnvelope<OperationsBookingsData>>(
     '/operations/bookings',
+    { params }
+  );
+  return response.data.data;
+};
+
+export const fetchOperationsOccupancy = async (): Promise<OperationsOccupancyData> => {
+  const response = await apiClient.get<ApiEnvelope<OperationsOccupancyData>>(
+    '/operations/occupancy'
+  );
+  return response.data.data;
+};
+
+export interface MemberBookingSummary {
+  id: string;
+  bookingReference: string;
+  workspace: string;
+  seatNumber: string | null;
+  startTime: string;
+  endTime: string;
+  status: string;
+}
+
+export interface MemberSearchItem {
+  id: string;
+  studentName: string;
+  email: string;
+  membershipId: string | null;
+  membershipPlan: string | null;
+  membershipStatus: string | null;
+  validUntil: string | null;
+  bookings: MemberBookingSummary[];
+}
+
+export interface OperationsMembersParams {
+  q?: string;
+  page?: number;
+  limit?: number;
+}
+
+export interface OperationsMembersData {
+  lastUpdatedAt: string;
+  query: string | null;
+  pagination: {
+    page: number;
+    limit: number;
+    total: number;
+    totalPages: number;
+    hasNextPage: boolean;
+    hasPrevPage: boolean;
+  };
+  members: MemberSearchItem[];
+}
+
+export const fetchOperationsMembers = async (
+  params: OperationsMembersParams = {}
+): Promise<OperationsMembersData> => {
+  const response = await apiClient.get<ApiEnvelope<OperationsMembersData>>(
+    '/operations/members',
     { params }
   );
   return response.data.data;
