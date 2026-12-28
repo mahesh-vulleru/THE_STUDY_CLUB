@@ -260,4 +260,32 @@ describe('UpcomingBookingsTable', () => {
       expect(operationsApi.fetchUpcomingBookings).toHaveBeenCalledTimes(2);
     });
   });
+
+  it('opens a read-only details modal when View Details is clicked and closes it cleanly', async () => {
+    vi.mocked(operationsApi.fetchUpcomingBookings).mockResolvedValueOnce(sampleBookingsPayload);
+
+    renderWithQueryClient(<UpcomingBookingsTable />);
+
+    await waitFor(() => {
+      expect(screen.getByText('BK-100001')).toBeTruthy();
+    });
+
+    const viewDetailsButtons = screen.getAllByRole('button', { name: /view details/i });
+    expect(viewDetailsButtons).toHaveLength(2);
+
+    fireEvent.click(viewDetailsButtons[0]);
+
+    expect(screen.getByText('Booking Details')).toBeTruthy();
+    expect(screen.getByText('Booking Reference')).toBeTruthy();
+    expect(screen.getByText('Booking Time')).toBeTruthy();
+    expect(screen.getAllByText('Ananya Rao').length).toBeGreaterThanOrEqual(2);
+    expect(screen.getAllByText('BK-100001').length).toBeGreaterThanOrEqual(2);
+    expect(screen.getAllByText('B12').length).toBeGreaterThanOrEqual(2);
+
+    // No extra API call triggered for reading existing row data
+    expect(operationsApi.fetchUpcomingBookings).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByRole('button', { name: /^close$/i }));
+    expect(screen.queryByText('Booking Details')).toBeNull();
+  });
 });
