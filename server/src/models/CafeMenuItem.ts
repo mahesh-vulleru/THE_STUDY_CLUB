@@ -1,6 +1,7 @@
 import mongoose, { Document, Schema, Types } from 'mongoose';
 
 export type CafeMenuItemStatus = 'ACTIVE' | 'INACTIVE';
+export type CafeItemAvailability = 'AVAILABLE' | 'UNAVAILABLE' | 'SOLD_OUT';
 
 export interface ICafeMenuItem extends Document {
   name: string;
@@ -11,6 +12,7 @@ export interface ICafeMenuItem extends Document {
   imageUrl?: string;
   preparationTimeMinutes: number;
   status: CafeMenuItemStatus;
+  availabilityStatus: CafeItemAvailability;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -62,6 +64,12 @@ const cafeMenuItemSchema = new Schema<ICafeMenuItem>(
       type: String,
       enum: ['ACTIVE', 'INACTIVE'],
       default: 'ACTIVE',
+      index: true,
+    },
+    availabilityStatus: {
+      type: String,
+      enum: ['AVAILABLE', 'UNAVAILABLE', 'SOLD_OUT'],
+      default: 'AVAILABLE',
       index: true,
     },
   },
