@@ -6,7 +6,13 @@ import { Space } from '../../models/Space';
 import { Subscription } from '../../models/Subscription';
 import { User } from '../../models/User';
 import { ROLES } from '../../constants/roles';
-import { BOOKING_STATUS, SEAT_STATUS, SUBSCRIPTION_STATUS } from '../../constants/statuses';
+import {
+  BOOKING_STATUS,
+  MEMBERSHIP_STATUS,
+  SEAT_STATUS,
+  SUBSCRIPTION_STATUS,
+} from '../../constants/statuses';
+import { AppError } from '../../utils/AppError';
 
 export interface OperationsSummary {
   todayTotalBookings: number;
@@ -1002,5 +1008,151 @@ export const searchOperationsMembers = async (
       hasPrevPage: page > 1 && totalPages > 0,
     },
     members,
+  };
+};
+
+export interface MemberVerificationResult {
+  memberId: string;
+  studentName: string;
+  membershipId: string | null;
+  membershipPlan: string | null;
+  accessHours: string | null;
+  planStatus: string | null;
+  currentStatus: string;
+  startDate: string | null;
+  endDate: string | null;
+  eligible: boolean;
+  reason: string | null;
+  verifiedAt: string;
+}
+
+interface PopulatedMembershipPlan {
+  name?: string;
+  status?: string;
+  accessHours?: string;
+}
+
+export const verifyMemberEligibility = async (
+  memberId: string,
+  referenceDate?: Date
+): Promise<MemberVerificationResult> => {
+  const now = referenceDate ? new Date(referenceDate) : new Date();
+
+  const user = await User.findById(memberId)
+    .select('_id fullName role isActive')
+    .lean();
+
+  if (!user || user.role !== ROLES.STUDENT) {
+    throw new AppError('Student record not found.', 404);
+  }
+
+  const subscriptions = await Subscription.find({ user: user._id })
+    .sort({ endDate: -1, createdAt: -1 })
+    .select('_id membership status startDate endDate')
+    .populate('membership', 'name status accessHours')
+    .lean();
+
+  // Prefer currently valid active subscription, then any active subscription, else most recent
+  const preferredSubscription =
+    subscriptions.find((sub) => {
+      const plan = sub.membership as unknown as PopulatedMembershipPlan | undefined;
+      return (
+        sub.status === SUBSCRIPTION_STATUS.ACTIVE &&
+        plan?.status === MEMBERSHIP_STATUS.ACTIVE &&
+        new Date(sub.startDate) <= now &&
+        new Date(sub.endDate) >= now
+      );
+    }) ||
+    subscriptions.find((sub) => sub.status === SUBSCRIPTION_STATUS.ACTIVE) ||
+    subscriptions[0];
+
+  if (!user.isActive) {
+    const planDoc = preferredSubscription?.membership as unknown as
+      | PopulatedMembershipPlan
+      | undefined;
+    return {
+      memberId: user._id.toString(),
+      studentName: user.fullName,
+      membershipId: preferredSubscription
+        ? formatMembershipId(preferredSubscription._id.toString())
+        : null,
+      membershipPlan: planDoc?.name || null,
+      accessHours: planDoc?.accessHours || null,
+      planStatus: planDoc?.status || null,
+      currentStatus: 'INACTIVE_ACCOUNT',
+      startDate: preferredSubscription
+        ? new Date(preferredSubscription.startDate).toISOString()
+        : null,
+      endDate: preferredSubscription
+        ? new Date(preferredSubscription.endDate).toISOString()
+        : null,
+      eligible: false,
+      reason: 'Student account is inactive.',
+      verifiedAt: now.toISOString(),
+    };
+  }
+
+  if (!preferredSubscription) {
+    return {
+      memberId: user._id.toString(),
+      studentName: user.fullName,
+      membershipId: null,
+      membershipPlan: null,
+      accessHours: null,
+      planStatus: null,
+      currentStatus: 'MISSING',
+      startDate: null,
+      endDate: null,
+      eligible: false,
+      reason: 'No membership subscription found for this student.',
+      verifiedAt: now.toISOString(),
+    };
+  }
+
+  const planDoc = preferredSubscription.membership as unknown as
+    | PopulatedMembershipPlan
+    | undefined;
+  const startDate = new Date(preferredSubscription.startDate);
+  const endDate = new Date(preferredSubscription.endDate);
+  const membershipId = formatMembershipId(preferredSubscription._id.toString());
+
+  let currentStatus = preferredSubscription.status;
+  let eligible = false;
+  let reason: string | null = null;
+
+  if (preferredSubscription.status !== SUBSCRIPTION_STATUS.ACTIVE) {
+    if (preferredSubscription.status === SUBSCRIPTION_STATUS.EXPIRED) {
+      reason = 'Membership subscription has expired.';
+    } else if (preferredSubscription.status === SUBSCRIPTION_STATUS.CANCELLED) {
+      reason = 'Membership subscription has been cancelled.';
+    } else if (preferredSubscription.status === SUBSCRIPTION_STATUS.PENDING) {
+      reason = 'Membership subscription is pending activation.';
+    } else {
+      reason = 'Membership subscription is not active.';
+    }
+  } else if (!planDoc || planDoc.status !== MEMBERSHIP_STATUS.ACTIVE) {
+    reason = 'Associated membership plan is inactive or unavailable.';
+  } else if (startDate > now) {
+    reason = 'Membership activation date has not started yet.';
+  } else if (endDate < now) {
+    currentStatus = SUBSCRIPTION_STATUS.EXPIRED;
+    reason = 'Membership validity period has expired.';
+  } else {
+    eligible = true;
+  }
+
+  return {
+    memberId: user._id.toString(),
+    studentName: user.fullName,
+    membershipId,
+    membershipPlan: planDoc?.name || null,
+    accessHours: planDoc?.accessHours || null,
+    planStatus: planDoc?.status || null,
+    currentStatus,
+    startDate: startDate.toISOString(),
+    endDate: endDate.toISOString(),
+    eligible,
+    reason,
+    verifiedAt: now.toISOString(),
   };
 };

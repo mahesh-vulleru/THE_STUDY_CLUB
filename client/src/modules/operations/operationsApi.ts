@@ -228,3 +228,27 @@ export const fetchOperationsMembers = async (
   );
   return response.data.data;
 };
+
+export interface MemberVerificationResult {
+  memberId: string;
+  studentName: string;
+  membershipId: string | null;
+  membershipPlan: string | null;
+  accessHours: string | null;
+  planStatus: string | null;
+  currentStatus: string;
+  startDate: string | null;
+  endDate: string | null;
+  eligible: boolean;
+  reason: string | null;
+  verifiedAt: string;
+}
+
+export const verifyOperationsMember = async (
+  memberId: string
+): Promise<MemberVerificationResult> => {
+  const response = await apiClient.get<ApiEnvelope<MemberVerificationResult>>(
+    `/operations/members/${encodeURIComponent(memberId)}/verify`
+  );
+  return response.data.data;
+};
