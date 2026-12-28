@@ -7,6 +7,7 @@ import {
   SeatAvailabilityResponse,
   StudentAttendanceResponse,
   StudentBookingItem,
+  StudentEventItem,
   StudentMembershipResponse,
   StudentNotificationsResponse,
   StudentOverview,
@@ -160,5 +161,24 @@ export const studentService = {
       '/student/notifications/read-all'
     );
     return res.data.data;
+  },
+
+  async getEvents(): Promise<StudentEventItem[]> {
+    const res = await apiClient.get<ApiEnvelope<{ events: StudentEventItem[] }>>('/student/events');
+    return res.data.data.events;
+  },
+
+  async rsvpEvent(id: string): Promise<{ eventId: string; status: string }> {
+    const res = await apiClient.post<ApiEnvelope<{ rsvp: { eventId: string; status: string } }>>(
+      `/student/events/${id}/rsvp`
+    );
+    return res.data.data.rsvp;
+  },
+
+  async cancelEventRsvp(id: string): Promise<{ eventId: string; status: string }> {
+    const res = await apiClient.delete<ApiEnvelope<{ rsvp: { eventId: string; status: string } }>>(
+      `/student/events/${id}/rsvp`
+    );
+    return res.data.data.rsvp;
   },
 };

@@ -242,3 +242,21 @@ export interface StudentNotificationsResponse {
   unreadCount: number;
   notifications: StudentNotificationItem[];
 }
+
+export interface StudentEventItem {
+  id: string;
+  title: string;
+  slug: string;
+  description: string;
+  category: string;
+  speaker: string | null;
+  date: string;
+  location: string;
+  capacity: number;
+  seatsLeft: number;
+  isFree: boolean;
+  price: number;
+  status: 'UPCOMING' | 'ONGOING' | 'COMPLETED' | 'CANCELLED';
+  myRsvpStatus: 'CONFIRMED' | 'CANCELLED' | 'ATTENDED' | null;
+  isRegistered: boolean;
+}
