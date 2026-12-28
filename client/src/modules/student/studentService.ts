@@ -20,6 +20,7 @@ import {
   StudentReviewItem,
   StudentSpace,
   StudentSubscriptionItem,
+  StudyGoalsProgress,
   SupportTicketItem,
   UpdateProfilePayload,
   WaitlistEntryItem,
@@ -324,5 +325,32 @@ export const studentService = {
       ApiEnvelope<{ referral: { referralCode: string; shareMessage: string } }>
     >('/student/referral');
     return res.data.data.referral;
+  },
+
+  async getGoals(): Promise<StudyGoalsProgress> {
+    const res = await apiClient.get<ApiEnvelope<{ goals: StudyGoalsProgress }>>('/student/goals');
+    return res.data.data.goals;
+  },
+
+  async updateGoals(payload: {
+    dailyTargetHours?: number;
+    weeklyTargetHours?: number;
+  }): Promise<StudyGoalsProgress> {
+    const res = await apiClient.patch<ApiEnvelope<{ goals: StudyGoalsProgress }>>(
+      '/student/goals',
+      payload
+    );
+    return res.data.data.goals;
+  },
+
+  async logPomodoro(payload: {
+    label?: string;
+    durationMinutes: number;
+  }): Promise<StudyGoalsProgress> {
+    const res = await apiClient.post<ApiEnvelope<{ goals: StudyGoalsProgress }>>(
+      '/student/pomodoro',
+      payload
+    );
+    return res.data.data.goals;
   },
 };

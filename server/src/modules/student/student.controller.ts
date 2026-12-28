@@ -458,3 +458,36 @@ export const exportPayments = async (req: AuthRequest, res: Response, next: Next
     next(err);
   }
 };
+
+export const getGoals = async (req: AuthRequest, res: Response, next: NextFunction) => {
+  try {
+    if (!req.user?.id) return next(new AppError('Authentication required.', 401));
+    const goals = await studentService.getStudyGoalsProgress(req.user.id);
+    return sendSuccess(res, 200, 'Study goals fetched successfully.', { goals });
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const updateGoals = async (req: AuthRequest, res: Response, next: NextFunction) => {
+  try {
+    if (!req.user?.id) return next(new AppError('Authentication required.', 401));
+    const goals = await studentService.updateStudyGoals(req.user.id, req.body);
+    return sendSuccess(res, 200, 'Study goals updated.', { goals });
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const logPomodoro = async (req: AuthRequest, res: Response, next: NextFunction) => {
+  try {
+    if (!req.user?.id) return next(new AppError('Authentication required.', 401));
+    const goals = await studentService.logPomodoroSession(req.user.id, {
+      label: req.body.label,
+      durationMinutes: req.body.durationMinutes,
+    });
+    return sendSuccess(res, 201, 'Focus session logged!', { goals });
+  } catch (err) {
+    next(err);
+  }
+};
