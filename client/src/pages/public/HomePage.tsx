@@ -3,8 +3,12 @@ import { Link } from 'react-router-dom';
 import {
   ArrowRight,
   BookOpen,
+  Briefcase,
   Coffee,
   Cpu,
+  GraduationCap,
+  Shield,
+  UserCheck,
   Wifi,
   Zap,
   ShieldCheck,
@@ -69,6 +73,39 @@ const membershipPlans = [
     desc: 'Built for freelancers, thesis researchers, and project teams.',
     features: ['24/7 extended access', 'Dedicated desk option', '12 hrs/month meeting pods', 'Priority workshop & event invites'],
     popular: false,
+  },
+];
+
+const dashboardOptions = [
+  {
+    title: 'Admin Dashboard',
+    desc: 'System administration, roles, memberships, and platform analytics.',
+    to: '/dashboard/admin',
+    icon: Shield,
+  },
+  {
+    title: 'Student Dashboard',
+    desc: 'Manage bookings, active memberships, and upcoming study sessions.',
+    to: '/dashboard/student',
+    icon: GraduationCap,
+  },
+  {
+    title: 'Staff Dashboard',
+    desc: 'Handle daily check-ins, arrivals, and floor support operations.',
+    to: '/dashboard/staff',
+    icon: UserCheck,
+  },
+  {
+    title: 'Manager Dashboard',
+    desc: 'Oversee facility occupancy, schedules, events, and staff rosters.',
+    to: '/dashboard/manager',
+    icon: Briefcase,
+  },
+  {
+    title: 'Café Dashboard',
+    desc: 'Monitor café overview, sales trends, categories, and menu items.',
+    to: '/dashboard/cafe',
+    icon: Coffee,
   },
 ];
 
@@ -289,6 +326,45 @@ export const HomePage: React.FC = () => {
               </Link>
             </Card>
           ))}
+        </div>
+      </section>
+
+      {/* Dashboards Section */}
+      <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
+        <div className="max-w-2xl">
+          <span className="text-xs font-semibold uppercase tracking-[0.2em] text-[#B89550]">
+            Platform Portals
+          </span>
+          <h2 className="mt-2 font-serif text-3xl font-bold text-[#17251D] sm:text-4xl">
+            Access your dashboard
+          </h2>
+          <p className="mt-2 text-sm text-stone-600">
+            Role-based workspaces for every member of THE STUDY CLUB.
+          </p>
+        </div>
+
+        <div className="mt-10 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-5">
+          {dashboardOptions.map((item) => {
+            const Icon = item.icon;
+            return (
+              <Link key={item.to} to={item.to} className="group block">
+                <Card hover className="flex h-full flex-col justify-between bg-white">
+                  <div>
+                    <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#26382B] text-[#B89550]">
+                      <Icon className="h-5 w-5" />
+                    </div>
+                    <h3 className="mt-4 font-serif text-lg font-bold text-[#17251D] group-hover:text-[#26382B]">
+                      {item.title}
+                    </h3>
+                    <p className="mt-1.5 text-xs leading-relaxed text-stone-600">{item.desc}</p>
+                  </div>
+                  <div className="mt-4 inline-flex items-center gap-1 text-xs font-semibold text-[#26382B]">
+                    Open <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
+                  </div>
+                </Card>
+              </Link>
+            );
+          })}
         </div>
       </section>
 
