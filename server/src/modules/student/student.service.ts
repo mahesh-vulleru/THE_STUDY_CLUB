@@ -1339,3 +1339,47 @@ export const getStudentReferral = async (userId: string) => {
     shareMessage: `Join THE STUDY CLUB with my referral code ${code} for student workspace access!`,
   };
 };
+
+export const exportStudentPaymentsCsv = async (userId: string) => {
+  const payments = await getStudentPayments(userId);
+  const esc = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+
+  const header = [
+    'Date',
+    'Reference',
+    'Item',
+    'Method',
+    'Status',
+    'TaxableAmount',
+    'CGST_9%',
+    'SGST_9%',
+    'TotalAmount',
+    'Currency',
+  ].join(',');
+
+  const rows = payments.map((p) => {
+    const sub = p.subscription as unknown as { membership?: { name?: string } } | null;
+    const bk = p.booking as unknown as { space?: { name?: string } } | null;
+    const item = sub?.membership?.name || bk?.space?.name || 'Study Club Payment';
+    const total = Number(p.amount) || 0;
+    const taxable = Math.round((total / 1.18) * 100) / 100;
+    const halfTax = Math.round(((total - taxable) / 2) * 100) / 100;
+
+    return [
+      new Date(p.createdAt).toISOString().slice(0, 10),
+      p.transactionRef || '',
+      item,
+      p.method,
+      p.status,
+      taxable.toFixed(2),
+      halfTax.toFixed(2),
+      halfTax.toFixed(2),
+      total.toFixed(2),
+      p.currency,
+    ]
+      .map(esc)
+      .join(',');
+  });
+
+  return [header, ...rows].join('\n');
+};
