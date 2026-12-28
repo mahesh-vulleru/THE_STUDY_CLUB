@@ -6,7 +6,7 @@ import { Seat } from '../../models/Seat';
 import { Space } from '../../models/Space';
 import { Subscription } from '../../models/Subscription';
 import { User } from '../../models/User';
-import { ROLES } from '../../constants/roles';
+import { ROLES, UserRole } from '../../constants/roles';
 import {
   BOOKING_STATUS,
   CHECK_IN_STATUS,
@@ -1772,5 +1772,275 @@ export const performStudentCheckOut = async (
       durationSeconds,
       status: updatedCheckIn.status,
     },
+  };
+};
+
+export interface AttendanceHistoryFilters {
+  q?: string;
+  from?: string;
+  to?: string;
+  status?: string;
+  page?: number;
+  limit?: number;
+}
+
+export interface AttendanceHistoryRecord {
+  id: string;
+  bookingId: string;
+  bookingReference: string;
+  studentId: string;
+  studentName: string;
+  membershipId: string | null;
+  workspace: string;
+  seatNumber: string | null;
+  checkedInAt: string;
+  checkedOutAt: string | null;
+  durationMinutes: number | null;
+  status: string;
+  attendanceStatus: 'CHECKED_IN' | 'CHECKED_OUT';
+  checkedInByName: string | null;
+  checkedOutByName: string | null;
+}
+
+export interface AttendanceHistoryResult {
+  lastUpdatedAt: string;
+  filters: {
+    q: string | null;
+    from: string | null;
+    to: string | null;
+    status: string;
+  };
+  pagination: {
+    page: number;
+    limit: number;
+    total: number;
+    totalPages: number;
+    hasNextPage: boolean;
+    hasPrevPage: boolean;
+  };
+  records: AttendanceHistoryRecord[];
+}
+
+export const getAttendanceHistory = async (
+  filters: AttendanceHistoryFilters = {},
+  viewer: { id: string; role: UserRole }
+): Promise<AttendanceHistoryResult> => {
+  const now = new Date();
+  const page = Math.max(1, filters.page ?? 1);
+  const limit = Math.min(50, Math.max(1, filters.limit ?? 10));
+  const rawQuery = filters.q ? filters.q.trim() : '';
+  const queryText = rawQuery.length > 0 ? rawQuery : null;
+
+  const rawStatus = filters.status ? filters.status.trim().toUpperCase() : 'ALL';
+  let mappedStatus: string | null = null;
+  if (rawStatus === 'ACTIVE' || rawStatus === 'CHECKED_IN') {
+    mappedStatus = CHECK_IN_STATUS.ACTIVE;
+  } else if (rawStatus === 'COMPLETED' || rawStatus === 'CHECKED_OUT') {
+    mappedStatus = CHECK_IN_STATUS.COMPLETED;
+  }
+
+  const fromDate = filters.from ? parseDateInput(filters.from) : null;
+  if (fromDate) fromDate.setHours(0, 0, 0, 0);
+
+  const toDate = filters.to ? parseDateInput(filters.to) : null;
+  if (toDate) toDate.setHours(23, 59, 59, 999);
+
+  const emptyResult = (appliedStatus: string): AttendanceHistoryResult => ({
+    lastUpdatedAt: now.toISOString(),
+    filters: {
+      q: queryText,
+      from: filters.from ? filters.from.trim() : null,
+      to: filters.to ? filters.to.trim() : null,
+      status: appliedStatus,
+    },
+    pagination: {
+      page,
+      limit,
+      total: 0,
+      totalPages: 0,
+      hasNextPage: false,
+      hasPrevPage: false,
+    },
+    records: [],
+  });
+
+  const activeSpaces = await Space.find({ isActive: true }).select('_id').lean();
+  const activeSpaceIds = activeSpaces.map((s) => s._id);
+  if (activeSpaceIds.length === 0) {
+    return emptyResult(rawStatus);
+  }
+
+  const studentQuery: Record<string, unknown> = {
+    role: ROLES.STUDENT,
+  };
+
+  if (queryText) {
+    const escaped = escapeRegex(queryText);
+    const orClauses: Record<string, unknown>[] = [
+      { fullName: { $regex: escaped, $options: 'i' } },
+    ];
+
+    const upperQ = queryText.toUpperCase();
+    const hexPart = upperQ.startsWith('MEM-') ? upperQ.slice(4) : upperQ;
+    if (hexPart.length > 0 && /^[0-9A-F]{1,24}$/.test(hexPart)) {
+      const candidateSubs = await Subscription.find({
+        $expr: {
+          $regexMatch: {
+            input: { $toString: '$_id' },
+            regex: hexPart.length === 24 ? `^${hexPart}$` : hexPart,
+            options: 'i',
+          },
+        },
+      })
+        .select('_id user')
+        .lean();
+
+      const matchedSubUserIds = candidateSubs
+        .filter((sub) => {
+          const subId = sub._id.toString();
+          const formatted = formatMembershipId(subId);
+          if (upperQ.startsWith('MEM-')) {
+            return formatted.includes(upperQ);
+          }
+          return formatted.includes(upperQ) || subId.toUpperCase() === upperQ;
+        })
+        .map((sub) => sub.user);
+
+      if (matchedSubUserIds.length > 0) {
+        orClauses.push({ _id: { $in: matchedSubUserIds } });
+      }
+    }
+
+    studentQuery.$or = orClauses;
+  }
+
+  const matchingStudents = await User.find(studentQuery).select('_id').lean();
+  const matchingStudentIds = matchingStudents.map((s) => s._id);
+  if (matchingStudentIds.length === 0) {
+    return emptyResult(rawStatus);
+  }
+
+  const checkInQuery: Record<string, unknown> = {
+    space: { $in: activeSpaceIds },
+    student: { $in: matchingStudentIds },
+  };
+
+  if (mappedStatus) {
+    checkInQuery.status = mappedStatus;
+  }
+
+  if (fromDate || toDate) {
+    checkInQuery.checkedInAt = {
+      ...(fromDate && { $gte: fromDate }),
+      ...(toDate && { $lte: toDate }),
+    };
+  }
+
+  const total = await CheckIn.countDocuments(checkInQuery);
+  const totalPages = total === 0 ? 0 : Math.ceil(total / limit);
+  const skip = (page - 1) * limit;
+
+  const docs = await CheckIn.find(checkInQuery)
+    .sort({ checkedInAt: -1, createdAt: -1 })
+    .skip(skip)
+    .limit(limit)
+    .select(
+      '_id student booking space seat checkedInBy checkedOutBy checkedInAt checkedOutAt durationMinutes status'
+    )
+    .populate('student', 'fullName')
+    .populate('space', 'name')
+    .populate('seat', 'seatCode')
+    .populate('checkedInBy', 'fullName')
+    .populate('checkedOutBy', 'fullName')
+    .lean();
+
+  const pageStudentIds = Array.from(
+    new Set(
+      docs
+        .map((doc) => {
+          const s = doc.student as unknown as PopulatedName | undefined;
+          return s?._id?.toString();
+        })
+        .filter((id): id is string => Boolean(id))
+    )
+  );
+
+  const subscriptions = pageStudentIds.length
+    ? await Subscription.find({ user: { $in: pageStudentIds } })
+        .sort({ endDate: -1, createdAt: -1 })
+        .select('_id user status')
+        .lean()
+    : [];
+
+  const membershipByUserId = new Map<string, string>();
+  for (const sub of subscriptions) {
+    const uid = sub.user.toString();
+    const existing = membershipByUserId.get(uid);
+    if (!existing || sub.status === SUBSCRIPTION_STATUS.ACTIVE) {
+      membershipByUserId.set(uid, formatMembershipId(sub._id.toString()));
+    }
+  }
+
+  const isManagerOrAdmin =
+    viewer.role === ROLES.MANAGER ||
+    viewer.role === ROLES.ADMIN ||
+    viewer.role === ROLES.SUPER_ADMIN;
+
+  const records: AttendanceHistoryRecord[] = docs.map((doc) => {
+    const studentDoc = doc.student as unknown as PopulatedName | undefined;
+    const spaceDoc = doc.space as unknown as PopulatedName | undefined;
+    const seatDoc = doc.seat as unknown as PopulatedName | undefined;
+    const checkedInByDoc = doc.checkedInBy as unknown as PopulatedName | undefined;
+    const checkedOutByDoc = doc.checkedOutBy as unknown as PopulatedName | undefined;
+
+    const studentId = studentDoc?._id?.toString() || '';
+    const bookingId = doc.booking.toString();
+    const checkedInById = checkedInByDoc?._id?.toString();
+    const checkedOutById = checkedOutByDoc?._id?.toString();
+
+    const canViewCheckInActor =
+      isManagerOrAdmin || (checkedInById ? checkedInById === viewer.id : false);
+    const canViewCheckOutActor =
+      isManagerOrAdmin || (checkedOutById ? checkedOutById === viewer.id : false);
+
+    return {
+      id: doc._id.toString(),
+      bookingId,
+      bookingReference: formatBookingReference(bookingId),
+      studentId,
+      studentName: studentDoc?.fullName || 'Student',
+      membershipId: studentId ? membershipByUserId.get(studentId) || null : null,
+      workspace: spaceDoc?.name || 'Study Space',
+      seatNumber: seatDoc?.seatCode || null,
+      checkedInAt: new Date(doc.checkedInAt).toISOString(),
+      checkedOutAt: doc.checkedOutAt ? new Date(doc.checkedOutAt).toISOString() : null,
+      durationMinutes: doc.durationMinutes ?? null,
+      status: doc.status,
+      attendanceStatus:
+        doc.status === CHECK_IN_STATUS.ACTIVE ? 'CHECKED_IN' : 'CHECKED_OUT',
+      checkedInByName:
+        canViewCheckInActor && checkedInByDoc?.fullName ? checkedInByDoc.fullName : null,
+      checkedOutByName:
+        canViewCheckOutActor && checkedOutByDoc?.fullName ? checkedOutByDoc.fullName : null,
+    };
+  });
+
+  return {
+    lastUpdatedAt: now.toISOString(),
+    filters: {
+      q: queryText,
+      from: filters.from ? filters.from.trim() : null,
+      to: filters.to ? filters.to.trim() : null,
+      status: rawStatus,
+    },
+    pagination: {
+      page,
+      limit,
+      total,
+      totalPages,
+      hasNextPage: page < totalPages,
+      hasPrevPage: page > 1 && totalPages > 0,
+    },
+    records,
   };
 };

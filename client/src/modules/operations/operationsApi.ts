@@ -350,3 +350,59 @@ export const checkOutCheckIn = async (
   );
   return response.data.data;
 };
+
+export interface AttendanceHistoryRecord {
+  id: string;
+  bookingId: string;
+  bookingReference: string;
+  studentId: string;
+  studentName: string;
+  membershipId: string | null;
+  workspace: string;
+  seatNumber: string | null;
+  checkedInAt: string;
+  checkedOutAt: string | null;
+  durationMinutes: number | null;
+  status: string;
+  attendanceStatus: 'CHECKED_IN' | 'CHECKED_OUT';
+  checkedInByName: string | null;
+  checkedOutByName: string | null;
+}
+
+export interface AttendanceHistoryParams {
+  q?: string;
+  from?: string;
+  to?: string;
+  status?: string;
+  page?: number;
+  limit?: number;
+}
+
+export interface AttendanceHistoryData {
+  lastUpdatedAt: string;
+  filters: {
+    q: string | null;
+    from: string | null;
+    to: string | null;
+    status: string;
+  };
+  pagination: {
+    page: number;
+    limit: number;
+    total: number;
+    totalPages: number;
+    hasNextPage: boolean;
+    hasPrevPage: boolean;
+  };
+  records: AttendanceHistoryRecord[];
+}
+
+export const fetchAttendanceHistory = async (
+  params: AttendanceHistoryParams = {}
+): Promise<AttendanceHistoryData> => {
+  const response = await apiClient.get<ApiEnvelope<AttendanceHistoryData>>(
+    '/check-ins',
+    { params }
+  );
+  return response.data.data;
+};
