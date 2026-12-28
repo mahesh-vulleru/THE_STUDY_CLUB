@@ -349,3 +349,21 @@ export interface StudyGoalsProgress {
     completedAt: string;
   }>;
 }
+
+export interface LockerItem {
+  code: string;
+  status: 'AVAILABLE' | 'MINE' | 'RESERVED';
+  reservationId: string | null;
+  endDate: string | null;
+}
+
+export interface LockersResponse {
+  lockers: LockerItem[];
+  myReservations: Array<{
+    id: string;
+    lockerCode: string;
+    startDate: string;
+    endDate: string;
+    status: string;
+  }>;
+}

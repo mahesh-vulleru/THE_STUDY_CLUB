@@ -5,6 +5,7 @@ import {
   CreateSubscriptionPayload,
   CreateSubscriptionResponse,
   FavoriteSeatItem,
+  LockersResponse,
   SeatAvailabilityResponse,
   StudentAttendanceResponse,
   StudentBookingItem,
@@ -352,5 +353,18 @@ export const studentService = {
       payload
     );
     return res.data.data.goals;
+  },
+
+  async getLockers(): Promise<LockersResponse> {
+    const res = await apiClient.get<ApiEnvelope<LockersResponse>>('/student/lockers');
+    return res.data.data;
+  },
+
+  async reserveLocker(lockerCode: string, days: number): Promise<void> {
+    await apiClient.post('/student/lockers', { lockerCode, days });
+  },
+
+  async cancelLocker(id: string): Promise<void> {
+    await apiClient.delete(`/student/lockers/${id}`);
   },
 };

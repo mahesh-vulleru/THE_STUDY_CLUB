@@ -21,6 +21,7 @@ import { Subscription } from '../../models/Subscription';
 import { AppError } from '../../utils/AppError';
 import { EventRsvp } from './eventRsvp.model';
 import { FavoriteSeat } from './favoriteSeat.model';
+import { LOCKER_CODES, LockerReservation } from './lockerReservation.model';
 import { PromoCode } from './promoCode.model';
 import { PomodoroSession, StudyGoal } from './studyGoal.model';
 import { StudentPreference } from './studentPreference.model';
@@ -1458,4 +1459,74 @@ export const logPomodoroSession = async (
     completedAt: new Date(),
   });
   return getStudyGoalsProgress(userId);
+};
+
+export const getLockersOverview = async (userId: string) => {
+  const now = new Date();
+  const active = await LockerReservation.find({ status: 'ACTIVE', endDate: { $gte: now } });
+  const activeMap = new Map(active.map((r) => [r.lockerCode, r]));
+
+  const lockers = LOCKER_CODES.map((code) => {
+    const resv = activeMap.get(code);
+    const isMine = resv?.user.toString() === userId;
+    return {
+      code,
+      status: !resv ? 'AVAILABLE' : isMine ? 'MINE' : 'RESERVED',
+      reservationId: isMine ? resv!._id.toString() : null,
+      endDate: resv && isMine ? resv.endDate : null,
+    };
+  });
+
+  const myReservations = active
+    .filter((r) => r.user.toString() === userId)
+    .map((r) => ({
+      id: r._id.toString(),
+      lockerCode: r.lockerCode,
+      startDate: r.startDate,
+      endDate: r.endDate,
+      status: r.status,
+    }));
+
+  return { lockers, myReservations };
+};
+
+export const reserveLocker = async (userId: string, lockerCode: string, days: number) => {
+  const userObjectId = new Types.ObjectId(userId);
+  await assertActiveMembership(userObjectId);
+
+  const code = lockerCode.trim().toUpperCase();
+  const now = new Date();
+  const conflict = await LockerReservation.findOne({
+    lockerCode: code,
+    status: 'ACTIVE',
+    endDate: { $gte: now },
+  });
+  if (conflict) throw new AppError(`Locker ${code} is already reserved.`, 409);
+
+  const endDate = new Date(now.getTime() + days * 86400000);
+  const resv = await LockerReservation.create({
+    user: userObjectId,
+    lockerCode: code,
+    startDate: now,
+    endDate,
+    status: 'ACTIVE',
+  });
+
+  return {
+    id: resv._id.toString(),
+    lockerCode: resv.lockerCode,
+    startDate: resv.startDate,
+    endDate: resv.endDate,
+    status: resv.status,
+  };
+};
+
+export const cancelLockerReservation = async (userId: string, id: string) => {
+  const resv = await LockerReservation.findOneAndUpdate(
+    { _id: id, user: new Types.ObjectId(userId), status: 'ACTIVE' },
+    { status: 'CANCELLED' },
+    { new: true }
+  );
+  if (!resv) throw new AppError('Locker reservation not found.', 404);
+  return { id: resv._id.toString(), status: resv.status };
 };
