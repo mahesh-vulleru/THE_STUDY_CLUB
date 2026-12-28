@@ -1,0 +1,129 @@
+import { MongoMemoryServer } from 'mongodb-memory-server';
+import mongoose from 'mongoose';
+import request from 'supertest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import app from '../src/app';
+import { ROLES } from '../src/constants/roles';
+import { SUBSCRIPTION_STATUS } from '../src/constants/statuses';
+import { Membership } from '../src/models/Membership';
+import { Subscription } from '../src/models/Subscription';
+import { User } from '../src/models/User';
+import { generateAccessToken } from '../src/services/authService';
+
+let mongoServer: MongoMemoryServer;
+
+beforeAll(async () => {
+  mongoServer = await MongoMemoryServer.create();
+  await mongoose.connect(mongoServer.getUri());
+});
+
+afterAll(async () => {
+  await mongoose.disconnect();
+  await mongoServer.stop();
+});
+
+beforeEach(async () => {
+  await Promise.all([
+    User.deleteMany({}),
+    Subscription.deleteMany({}),
+    Membership.deleteMany({}),
+  ]);
+});
+
+describe('GET /api/v1/admin/overview', () => {
+  it('returns 401 when unauthenticated', async () => {
+    const res = await request(app).get('/api/v1/admin/overview');
+    expect(res.status).toBe(401);
+  });
+
+  it('returns 403 when authenticated as a student', async () => {
+    const student = await User.create({
+      fullName: 'Student User',
+      email: 'student@example.com',
+      password: 'Password123!',
+      role: ROLES.STUDENT,
+      isActive: true,
+    });
+    const token = generateAccessToken(student);
+
+    const res = await request(app)
+      .get('/api/v1/admin/overview')
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(res.status).toBe(403);
+  });
+
+  it('returns activeStudents count for authorized admin', async () => {
+    const admin = await User.create({
+      fullName: 'Admin User',
+      email: 'admin@example.com',
+      password: 'Password123!',
+      role: ROLES.ADMIN,
+      isActive: true,
+    });
+
+    await User.create([
+      {
+        fullName: 'Active Student 1',
+        email: 's1@example.com',
+        password: 'Password123!',
+        role: ROLES.STUDENT,
+        isActive: true,
+      },
+      {
+        fullName: 'Active Student 2',
+        email: 's2@example.com',
+        password: 'Password123!',
+        role: ROLES.STUDENT,
+        isActive: true,
+      },
+      {
+        fullName: 'Inactive Student',
+        email: 's3@example.com',
+        password: 'Password123!',
+        role: ROLES.STUDENT,
+        isActive: false,
+      },
+      {
+        fullName: 'Staff Member',
+        email: 'staff@example.com',
+        password: 'Password123!',
+        role: ROLES.STAFF,
+        isActive: true,
+      },
+    ]);
+
+    const membership = await Membership.create({
+      name: 'Monthly Plan',
+      price: 1000,
+      durationDays: 30,
+    });
+
+    await Subscription.create([
+      {
+        user: admin._id,
+        membership: membership._id,
+        startDate: new Date(),
+        endDate: new Date(Date.now() + 86400000),
+        status: SUBSCRIPTION_STATUS.ACTIVE,
+      },
+      {
+        user: admin._id,
+        membership: membership._id,
+        startDate: new Date(),
+        endDate: new Date(Date.now() + 86400000),
+        status: SUBSCRIPTION_STATUS.EXPIRED,
+      },
+    ]);
+
+    const token = generateAccessToken(admin);
+    const res = await request(app)
+      .get('/api/v1/admin/overview')
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(res.status).toBe(200);
+    expect(res.body.success).toBe(true);
+    expect(res.body.data.activeStudents).toBe(2);
+    expect(res.body.data.activeSubscriptions).toBe(1);
+  });
+});

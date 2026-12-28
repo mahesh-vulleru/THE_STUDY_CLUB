@@ -20,6 +20,7 @@ const dateRanges: DateRange[] = ['Today', 'Last 7 Days', 'Last 30 Days'];
 export const AdminDashboard: React.FC = () => {
   const [selectedRange, setSelectedRange] = useState<DateRange>('Last 7 Days');
   const [activeStudents, setActiveStudents] = useState<number | null>(null);
+  const [activeSubscriptions, setActiveSubscriptions] = useState<number | null>(null);
   const [loadingStats, setLoadingStats] = useState<boolean>(true);
   const [statsError, setStatsError] = useState<string | null>(null);
 
@@ -32,10 +33,11 @@ export const AdminDashboard: React.FC = () => {
         const res = await apiClient.get('/admin/overview');
         if (isMounted) {
           setActiveStudents(res.data?.data?.activeStudents ?? 0);
+          setActiveSubscriptions(res.data?.data?.activeSubscriptions ?? 0);
         }
       } catch {
         if (isMounted) {
-          setStatsError('Unable to load active students.');
+          setStatsError('Unable to load overview stats.');
         }
       } finally {
         if (isMounted) {
@@ -94,6 +96,17 @@ export const AdminDashboard: React.FC = () => {
             <p className="mt-1 text-sm text-red-600">{statsError}</p>
           ) : (
             <p className="mt-1 font-serif text-3xl font-bold text-[#17251D]">{activeStudents}</p>
+          )}
+        </Card>
+        <Card>
+          <Badge variant="gold">Live Metric</Badge>
+          <p className="mt-3 text-sm font-medium text-stone-600">Active Subscriptions</p>
+          {loadingStats ? (
+            <p className="mt-1 text-2xl font-bold text-stone-400">Loading...</p>
+          ) : statsError ? (
+            <p className="mt-1 text-sm text-red-600">{statsError}</p>
+          ) : (
+            <p className="mt-1 font-serif text-3xl font-bold text-[#17251D]">{activeSubscriptions}</p>
           )}
         </Card>
       </div>
