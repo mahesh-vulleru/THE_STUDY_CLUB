@@ -18,6 +18,7 @@ import {
   StudentSpace,
   StudentSubscriptionItem,
   UpdateProfilePayload,
+  WaitlistEntryItem,
 } from './types';
 
 interface ApiEnvelope<T> {
@@ -202,5 +203,28 @@ export const studentService = {
 
   async removeFavoriteSeat(seatId: string): Promise<void> {
     await apiClient.delete(`/student/favorites/seats/${seatId}`);
+  },
+
+  async getWaitlist(): Promise<WaitlistEntryItem[]> {
+    const res = await apiClient.get<ApiEnvelope<{ entries: WaitlistEntryItem[] }>>(
+      '/student/waitlist'
+    );
+    return res.data.data.entries;
+  },
+
+  async joinWaitlist(payload: {
+    spaceId: string;
+    startTime: string;
+    endTime: string;
+  }): Promise<{ id: string; status: string }> {
+    const res = await apiClient.post<ApiEnvelope<{ entry: { id: string; status: string } }>>(
+      '/student/waitlist',
+      payload
+    );
+    return res.data.data.entry;
+  },
+
+  async leaveWaitlist(id: string): Promise<void> {
+    await apiClient.delete(`/student/waitlist/${id}`);
   },
 };

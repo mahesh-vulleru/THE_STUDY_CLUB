@@ -287,3 +287,37 @@ export const removeFavoriteSeat = async (req: AuthRequest, res: Response, next: 
     next(err);
   }
 };
+
+export const getWaitlist = async (req: AuthRequest, res: Response, next: NextFunction) => {
+  try {
+    if (!req.user?.id) return next(new AppError('Authentication required.', 401));
+    const entries = await studentService.getWaitlist(req.user.id);
+    return sendSuccess(res, 200, 'Waitlist fetched successfully.', { entries });
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const joinWaitlist = async (req: AuthRequest, res: Response, next: NextFunction) => {
+  try {
+    if (!req.user?.id) return next(new AppError('Authentication required.', 401));
+    const entry = await studentService.joinWaitlist(req.user.id, {
+      spaceId: req.body.spaceId,
+      startTime: req.body.startTime,
+      endTime: req.body.endTime,
+    });
+    return sendSuccess(res, 201, 'Added to waitlist. We will notify you if a seat opens.', { entry });
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const leaveWaitlist = async (req: AuthRequest, res: Response, next: NextFunction) => {
+  try {
+    if (!req.user?.id) return next(new AppError('Authentication required.', 401));
+    const entry = await studentService.leaveWaitlist(req.user.id, req.params.id);
+    return sendSuccess(res, 200, 'Removed from waitlist.', { entry });
+  } catch (err) {
+    next(err);
+  }
+};

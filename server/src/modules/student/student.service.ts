@@ -20,6 +20,7 @@ import { Subscription } from '../../models/Subscription';
 import { AppError } from '../../utils/AppError';
 import { EventRsvp } from './eventRsvp.model';
 import { FavoriteSeat } from './favoriteSeat.model';
+import { WaitlistEntry } from './waitlist.model';
 
 export const getStudentOverview = async (userId: string) => {
   const userObjectId = new Types.ObjectId(userId);
@@ -565,6 +566,29 @@ export const cancelStudentBooking = async (userId: string, bookingId: string) =>
   booking.status = BOOKING_STATUS.CANCELLED;
   await booking.save();
 
+  // Notify waitlisted students for overlapping slots in the same space
+  const waiters = await WaitlistEntry.find({
+    space: booking.space,
+    status: 'WAITING',
+    startTime: { $lt: booking.endTime },
+    endTime: { $gt: booking.startTime },
+  });
+  if (waiters.length > 0) {
+    await Notification.insertMany(
+      waiters.map((w) => ({
+        user: w.user,
+        title: 'Seat Opened Up',
+        message: `A seat just became available for your waitlisted slot starting ${booking.startTime.toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}.`,
+        type: 'SUCCESS',
+        link: '/dashboard/student?tab=bookings',
+      }))
+    );
+    await WaitlistEntry.updateMany(
+      { _id: { $in: waiters.map((w) => w._id) } },
+      { status: 'NOTIFIED' }
+    );
+  }
+
   return {
     id: booking._id.toString(),
     reference: makeBookingRef(booking._id.toString()),
@@ -960,4 +984,64 @@ export const removeFavoriteSeat = async (userId: string, seatId: string) => {
     seat: new Types.ObjectId(seatId),
   });
   return { seatId, removed: true };
+};
+
+export const getWaitlist = async (userId: string) => {
+  const entries = await WaitlistEntry.find({
+    user: new Types.ObjectId(userId),
+    status: { $in: ['WAITING', 'NOTIFIED'] },
+  })
+    .sort({ startTime: 1 })
+    .populate('space', 'name floor');
+
+  return entries.map((e) => ({
+    id: e._id.toString(),
+    space: e.space,
+    startTime: e.startTime,
+    endTime: e.endTime,
+    status: e.status,
+    createdAt: e.createdAt,
+  }));
+};
+
+export const joinWaitlist = async (
+  userId: string,
+  input: { spaceId: string; startTime: string; endTime: string }
+) => {
+  const startTime = new Date(input.startTime);
+  const endTime = new Date(input.endTime);
+  assertValidTimeRange(startTime, endTime);
+
+  const space = await Space.findOne({ _id: input.spaceId, isActive: true });
+  if (!space) throw new AppError('Space not found or inactive.', 404);
+
+  const existing = await WaitlistEntry.findOne({
+    user: new Types.ObjectId(userId),
+    space: space._id,
+    startTime,
+    endTime,
+    status: 'WAITING',
+  });
+  if (existing) {
+    return { id: existing._id.toString(), status: existing.status, startTime, endTime };
+  }
+
+  const entry = await WaitlistEntry.create({
+    user: new Types.ObjectId(userId),
+    space: space._id,
+    startTime,
+    endTime,
+    status: 'WAITING',
+  });
+  return { id: entry._id.toString(), status: entry.status, startTime, endTime };
+};
+
+export const leaveWaitlist = async (userId: string, id: string) => {
+  const entry = await WaitlistEntry.findOneAndUpdate(
+    { _id: id, user: new Types.ObjectId(userId), status: { $in: ['WAITING', 'NOTIFIED'] } },
+    { status: 'CANCELLED' },
+    { new: true }
+  );
+  if (!entry) throw new AppError('Waitlist entry not found.', 404);
+  return { id: entry._id.toString(), status: entry.status };
 };
