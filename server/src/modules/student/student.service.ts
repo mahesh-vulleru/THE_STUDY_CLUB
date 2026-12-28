@@ -1746,3 +1746,68 @@ export const cancelStudentBookRequest = async (userId: string, id: string) => {
   if (!updated) throw new AppError('Pending book request not found.', 404);
   return { id: updated._id.toString(), status: updated.status };
 };
+
+export const getStudentAchievements = async (userId: string) => {
+  const userObjectId = new Types.ObjectId(userId);
+  const [insights, completedCount, eventCount, reviewCount, pomodoroCount] = await Promise.all([
+    getStudyInsights(userId),
+    Booking.countDocuments({
+      user: userObjectId,
+      status: { $in: [BOOKING_STATUS.COMPLETED, BOOKING_STATUS.CHECKED_IN] },
+    }),
+    EventRsvp.countDocuments({ user: userObjectId, status: { $in: ['CONFIRMED', 'ATTENDED'] } }),
+    Review.countDocuments({ user: userObjectId }),
+    PomodoroSession.countDocuments({ user: userObjectId }),
+  ]);
+
+  const badges = [
+    {
+      key: 'first_session',
+      title: 'First Focus Session',
+      description: 'Complete your first study club seat session.',
+      unlocked: completedCount >= 1,
+      progress: `${Math.min(completedCount, 1)}/1`,
+    },
+    {
+      key: 'streak_7',
+      title: '7-Day Streak',
+      description: 'Study 7 consecutive days in a row.',
+      unlocked: insights.longestStreak >= 7,
+      progress: `${Math.min(insights.longestStreak, 7)}/7`,
+    },
+    {
+      key: 'focus_25h',
+      title: '25h Focus Club',
+      description: 'Log 25+ hours of study time in the last 30 days.',
+      unlocked: insights.hoursLast30d >= 25,
+      progress: `${Math.min(Math.round(insights.hoursLast30d), 25)}/25h`,
+    },
+    {
+      key: 'event_goer',
+      title: 'Community Builder',
+      description: 'RSVP to your first workshop or event.',
+      unlocked: eventCount >= 1,
+      progress: `${Math.min(eventCount, 1)}/1`,
+    },
+    {
+      key: 'pomodoro_pro',
+      title: 'Pomodoro Pro',
+      description: 'Complete 5 timed Pomodoro focus sprints.',
+      unlocked: pomodoroCount >= 5,
+      progress: `${Math.min(pomodoroCount, 5)}/5`,
+    },
+    {
+      key: 'reviewer',
+      title: 'Helpful Member',
+      description: 'Share space feedback or a review.',
+      unlocked: reviewCount >= 1,
+      progress: `${Math.min(reviewCount, 1)}/1`,
+    },
+  ];
+
+  return {
+    unlockedCount: badges.filter((b) => b.unlocked).length,
+    totalCount: badges.length,
+    badges,
+  };
+};

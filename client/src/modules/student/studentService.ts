@@ -10,6 +10,7 @@ import {
   LockersResponse,
   LostFoundItemData,
   SeatAvailabilityResponse,
+  StudentAchievementsResponse,
   StudentAttendanceResponse,
   StudentBookingItem,
   StudentDigitalPass,
@@ -422,5 +423,12 @@ export const studentService = {
 
   async cancelBookRequest(id: string): Promise<void> {
     await apiClient.delete(`/student/library/requests/${id}`);
+  },
+
+  async getAchievements(): Promise<StudentAchievementsResponse> {
+    const res = await apiClient.get<ApiEnvelope<StudentAchievementsResponse>>(
+      '/student/achievements'
+    );
+    return res.data.data;
   },
 };

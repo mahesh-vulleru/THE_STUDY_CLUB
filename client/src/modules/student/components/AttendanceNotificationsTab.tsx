@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Bell, CalendarCheck, CheckCheck, Clock, Flame } from 'lucide-react';
+import { Award, Bell, CalendarCheck, CheckCheck, Clock, Flame } from 'lucide-react';
 import { Card } from '../../../components/ui/Card';
 import { Badge } from '../../../components/ui/Badge';
 import { Button } from '../../../components/ui/Button';
@@ -8,6 +8,7 @@ import { EmptyState } from '../../../components/ui/EmptyState';
 import { ErrorState } from '../../../components/ui/ErrorState';
 import { studentService } from '../studentService';
 import {
+  StudentAchievementsResponse,
   StudentAttendanceResponse,
   StudentInsights,
   StudentNotificationsResponse,
@@ -45,6 +46,7 @@ export const AttendanceNotificationsTab: React.FC<{ onChanged?: () => void }> = 
   const [attendance, setAttendance] = useState<StudentAttendanceResponse | null>(null);
   const [notifData, setNotifData] = useState<StudentNotificationsResponse | null>(null);
   const [insights, setInsights] = useState<StudentInsights | null>(null);
+  const [achievements, setAchievements] = useState<StudentAchievementsResponse | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -54,14 +56,16 @@ export const AttendanceNotificationsTab: React.FC<{ onChanged?: () => void }> = 
     setIsLoading(true);
     setError(null);
     try {
-      const [att, notif, ins] = await Promise.all([
+      const [att, notif, ins, ach] = await Promise.all([
         studentService.getAttendance(),
         studentService.getNotifications(),
         studentService.getInsights(),
+        studentService.getAchievements(),
       ]);
       setAttendance(att);
       setNotifData(notif);
       setInsights(ins);
+      setAchievements(ach);
     } catch (err: unknown) {
       setError(
         (err as { response?: { data?: { message?: string } } })?.response?.data?.message ||
@@ -208,6 +212,38 @@ export const AttendanceNotificationsTab: React.FC<{ onChanged?: () => void }> = 
           <p className="mt-3 text-xs text-stone-500">
             Last 30 days: {insights.hoursLast30d}h · Last 90 days: {insights.sessionsLast90d} sessions
           </p>
+        </Card>
+      )}
+
+      {/* Achievements & Badges */}
+      {achievements && (
+        <Card>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="flex items-center gap-2 font-serif text-xl font-bold text-[#17251D]">
+              <Award className="h-5 w-5 text-[#B89550]" /> Achievements &amp; Badges
+            </h3>
+            <Badge variant="gold">
+              {achievements.unlockedCount} / {achievements.totalCount} unlocked
+            </Badge>
+          </div>
+          <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {achievements.badges.map((b) => (
+              <div
+                key={b.key}
+                className={`rounded-xl border p-3.5 ${
+                  b.unlocked
+                    ? 'border-[#B89550]/60 bg-[#F5F0E6]/70'
+                    : 'border-stone-200 bg-stone-50 opacity-70'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-semibold text-sm text-[#17251D]">{b.title}</span>
+                  <Badge variant={b.unlocked ? 'success' : 'neutral'}>{b.progress}</Badge>
+                </div>
+                <p className="mt-1 text-xs text-stone-600">{b.description}</p>
+              </div>
+            ))}
+          </div>
         </Card>
       )}
 

@@ -623,3 +623,13 @@ export const cancelBookRequest = async (req: AuthRequest, res: Response, next: N
     next(err);
   }
 };
+
+export const getAchievements = async (req: AuthRequest, res: Response, next: NextFunction) => {
+  try {
+    if (!req.user?.id) return next(new AppError('Authentication required.', 401));
+    const data = await studentService.getStudentAchievements(req.user.id);
+    return sendSuccess(res, 200, 'Achievements fetched successfully.', data);
+  } catch (err) {
+    next(err);
+  }
+};
