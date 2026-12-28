@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Download, Eye, HelpCircle, LifeBuoy, Receipt } from 'lucide-react';
+import { Download, Eye, HelpCircle, LifeBuoy, Printer, Receipt } from 'lucide-react';
 import { Card } from '../../../components/ui/Card';
 import { Badge } from '../../../components/ui/Badge';
 import { Button } from '../../../components/ui/Button';
@@ -121,6 +121,39 @@ export const PaymentsTab: React.FC = () => {
     }
   };
 
+  const [exportingCsv, setExportingCsv] = useState(false);
+
+  const handleExportCsv = async () => {
+    setExportingCsv(true);
+    try {
+      await studentService.downloadPaymentsCsv();
+    } finally {
+      setExportingCsv(false);
+    }
+  };
+
+  const handlePrintReceipt = () => {
+    if (!receipt) return;
+    const total = receipt.payment.amount;
+    const taxable = (total / 1.18).toFixed(2);
+    const halfTax = ((total - Number(taxable)) / 2).toFixed(2);
+    const win = window.open('', '_blank', 'width=720,height=640');
+    if (!win) return;
+    win.document.write(
+      `<html><head><title>${receipt.receiptNumber}</title><style>body{font-family:system-ui,sans-serif;padding:32px;color:#17251D}h1{margin:0}table{width:100%;border-collapse:collapse;margin-top:20px}td,th{border:1px solid #ddd;padding:8px;text-align:left}</style></head><body>` +
+        `<h1>${receipt.organization}</h1><p>Tax Invoice / Receipt: <strong>${receipt.receiptNumber}</strong></p>` +
+        `<p>Billed To: ${receipt.customer?.fullName || ''} (${receipt.customer?.email || ''})</p>` +
+        `<table><tr><th>Item</th><th>Method</th><th>Status</th><th>Taxable</th><th>CGST 9%</th><th>SGST 9%</th><th>Total</th></tr>` +
+        `<tr><td>${receipt.payment.item}</td><td>${receipt.payment.method}</td><td>${receipt.payment.status}</td>` +
+        `<td>${taxable}</td><td>${halfTax}</td><td>${halfTax}</td><td><strong>${receipt.payment.currency} ${total.toFixed(2)}</strong></td></tr></table>` +
+        `<p style="margin-top:16px;font-size:12px;color:#666">Ref: ${receipt.payment.transactionRef || 'N/A'} · Issued: ${new Date(receipt.issuedAt).toLocaleString('en-IN')}</p>` +
+        `</body></html>`
+    );
+    win.document.close();
+    win.focus();
+    win.print();
+  };
+
   const handleDownload = async () => {
     if (!receipt) return;
     setDownloading(true);
@@ -155,6 +188,11 @@ export const PaymentsTab: React.FC = () => {
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
+            {payments.length > 0 && (
+              <Button variant="outline" size="sm" isLoading={exportingCsv} onClick={handleExportCsv}>
+                <Download className="h-4 w-4" /> Export CSV (GST)
+              </Button>
+            )}
             <Button size="sm" onClick={() => openSupportForRef()}>
               <LifeBuoy className="h-4 w-4" /> New Support Ticket
             </Button>
@@ -407,12 +445,15 @@ export const PaymentsTab: React.FC = () => {
               </div>
             )}
 
-            <div className="flex justify-end gap-2 pt-2">
+            <div className="flex flex-wrap justify-end gap-2 pt-2">
               <Button variant="outline" size="sm" onClick={() => setReceipt(null)}>
                 Close
               </Button>
+              <Button variant="outline" size="sm" onClick={handlePrintReceipt}>
+                <Printer className="h-3.5 w-3.5" /> Print / PDF
+              </Button>
               <Button size="sm" isLoading={downloading} onClick={handleDownload}>
-                <Download className="h-3.5 w-3.5" /> Download Receipt
+                <Download className="h-3.5 w-3.5" /> Download TXT
               </Button>
             </div>
           </div>

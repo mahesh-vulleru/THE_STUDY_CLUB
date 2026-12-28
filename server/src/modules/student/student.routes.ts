@@ -44,6 +44,7 @@ router.patch('/bookings/:id', validate(rescheduleBookingSchema), studentControll
 router.delete('/bookings/:id', validate(bookingIdParamSchema), studentController.cancelBooking);
 
 router.get('/payments', studentController.getPayments);
+router.get('/payments/export', studentController.exportPayments);
 router.get('/receipts/:id', validate(paymentIdParamSchema), studentController.getReceipt);
 
 router.get('/attendance', studentController.getAttendance);

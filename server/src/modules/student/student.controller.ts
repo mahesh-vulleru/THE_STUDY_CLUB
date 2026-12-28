@@ -445,3 +445,16 @@ export const getReferral = async (req: AuthRequest, res: Response, next: NextFun
     next(err);
   }
 };
+
+export const exportPayments = async (req: AuthRequest, res: Response, next: NextFunction) => {
+  try {
+    if (!req.user?.id) return next(new AppError('Authentication required.', 401));
+    const csv = await studentService.exportStudentPaymentsCsv(req.user.id);
+    const filename = `the-study-club-payments-${new Date().toISOString().slice(0, 10)}.csv`;
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+    return res.status(200).send(csv);
+  } catch (err) {
+    next(err);
+  }
+};
