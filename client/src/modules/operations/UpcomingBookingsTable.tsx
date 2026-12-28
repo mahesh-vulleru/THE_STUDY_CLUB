@@ -1,15 +1,17 @@
 import React, { useState } from 'react';
-import { CalendarClock, LogIn, RefreshCw, X } from 'lucide-react';
+import { CalendarClock, Eye, LogIn, RefreshCw, X } from 'lucide-react';
 import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
 import { Card } from '../../components/ui/Card';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { ErrorState } from '../../components/ui/ErrorState';
 import { Skeleton } from '../../components/ui/Skeleton';
+import { BookingDetailsModal } from './BookingDetailsModal';
 import {
   CheckInConfirmationModal,
   CheckInTargetBooking,
 } from './CheckInConfirmationModal';
+import { OperationalBookingItem } from './operationsApi';
 import { useCheckInMutation } from './useCheckInMutation';
 import { useUpcomingBookings } from './useUpcomingBookings';
 
@@ -50,6 +52,7 @@ export const UpcomingBookingsTable: React.FC = () => {
   const { data, isLoading, isError, error, refetch, isFetching } = useUpcomingBookings();
   const checkInMutation = useCheckInMutation();
   const [checkInTarget, setCheckInTarget] = useState<CheckInTargetBooking | null>(null);
+  const [detailTarget, setDetailTarget] = useState<OperationalBookingItem | null>(null);
   const [notification, setNotification] = useState<{
     type: 'success' | 'error';
     message: string;
@@ -234,29 +237,40 @@ export const UpcomingBookingsTable: React.FC = () => {
                     </Badge>
                   </td>
                   <td className="py-3.5">
-                    {booking.status === 'CONFIRMED' && (
+                    <div className="flex flex-wrap items-center gap-2">
                       <Button
                         type="button"
-                        variant="primary"
+                        variant="outline"
                         size="sm"
-                        disabled={checkInMutation.isPending}
-                        onClick={() => {
-                          checkInMutation.reset();
-                          setCheckInTarget({
-                            id: booking.id,
-                            bookingReference: booking.bookingReference,
-                            studentName: booking.studentName,
-                            workspace: booking.workspace,
-                            seatNumber: booking.seatNumber,
-                            startTime: booking.startTime,
-                            endTime: booking.endTime,
-                          });
-                        }}
+                        onClick={() => setDetailTarget(booking)}
                       >
-                        <LogIn className="h-3.5 w-3.5" />
-                        <span>Check In</span>
+                        <Eye className="h-3.5 w-3.5" />
+                        <span>View Details</span>
                       </Button>
-                    )}
+                      {booking.status === 'CONFIRMED' && (
+                        <Button
+                          type="button"
+                          variant="primary"
+                          size="sm"
+                          disabled={checkInMutation.isPending}
+                          onClick={() => {
+                            checkInMutation.reset();
+                            setCheckInTarget({
+                              id: booking.id,
+                              bookingReference: booking.bookingReference,
+                              studentName: booking.studentName,
+                              workspace: booking.workspace,
+                              seatNumber: booking.seatNumber,
+                              startTime: booking.startTime,
+                              endTime: booking.endTime,
+                            });
+                          }}
+                        >
+                          <LogIn className="h-3.5 w-3.5" />
+                          <span>Check In</span>
+                        </Button>
+                      )}
+                    </div>
                   </td>
                 </tr>
               ))}
@@ -280,6 +294,11 @@ export const UpcomingBookingsTable: React.FC = () => {
           setCheckInTarget(null);
         }}
         onConfirm={() => void handleConfirmCheckIn()}
+      />
+
+      <BookingDetailsModal
+        booking={detailTarget}
+        onClose={() => setDetailTarget(null)}
       />
     </Card>
   );
