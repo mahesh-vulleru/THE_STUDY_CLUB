@@ -10,3 +10,4 @@ export { Event } from './Event';
 export { Review } from './Review';
 export { AuditLog } from './AuditLog';
 export { CafeCategory } from './CafeCategory';
+export { CafeMenuItem } from './CafeMenuItem';
