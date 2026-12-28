@@ -46,5 +46,17 @@ export const operationsBookingsQuerySchema = z.object({
       )
       .optional(),
     upcoming: z.enum(['true', 'false']).optional(),
+    reference: z
+      .string()
+      .trim()
+      .min(1, 'Booking reference cannot be empty')
+      .max(40, 'Booking reference cannot exceed 40 characters')
+      .regex(/^[a-zA-Z0-9-]+$/, 'Booking reference may only contain letters, numbers, and hyphens')
+      .optional(),
+    workspaceId: z
+      .string()
+      .trim()
+      .regex(/^[a-fA-F0-9]{24}$/, 'workspaceId must be a valid ID')
+      .optional(),
   }),
 });

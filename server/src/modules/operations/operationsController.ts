@@ -54,13 +54,21 @@ export const getBookings = async (
   next: NextFunction
 ) => {
   try {
-    const { date, status, upcoming } = req.query as {
+    const { date, status, upcoming, reference, workspaceId } = req.query as {
       date?: string;
       status?: string;
       upcoming?: 'true' | 'false';
+      reference?: string;
+      workspaceId?: string;
     };
 
-    const result = await getUpcomingOperationsBookings({ date, status, upcoming });
+    const result = await getUpcomingOperationsBookings({
+      date,
+      status,
+      upcoming,
+      reference,
+      workspaceId,
+    });
     return sendSuccess(
       res,
       200,
