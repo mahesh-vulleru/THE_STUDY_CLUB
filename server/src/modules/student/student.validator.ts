@@ -57,3 +57,9 @@ export const notificationIdParamSchema = z.object({
     id: z.string().regex(objectIdRegex, 'Invalid notification ID'),
   }),
 });
+
+export const eventIdParamSchema = z.object({
+  params: z.object({
+    id: z.string().regex(objectIdRegex, 'Invalid event ID'),
+  }),
+});
