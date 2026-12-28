@@ -7,6 +7,7 @@ import {
   getTodayOperationsOverview,
   getUpcomingOperationsBookings,
   searchOperationsMembers,
+  verifyMemberEligibility,
 } from './operationsService';
 
 export const getTodayOverview = async (
@@ -97,6 +98,25 @@ export const searchMembers = async (
       200,
       'Student and membership search completed successfully.',
       result
+    );
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const verifyMember = async (
+  req: AuthRequest,
+  res: Response,
+  next: NextFunction
+) => {
+  try {
+    const memberId = String(req.params.memberId);
+    const verification = await verifyMemberEligibility(memberId);
+    return sendSuccess(
+      res,
+      200,
+      'Membership eligibility verified successfully.',
+      verification
     );
   } catch (err) {
     next(err);

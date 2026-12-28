@@ -77,3 +77,12 @@ export const operationsMembersQuerySchema = z.object({
     limit: z.coerce.number().int().min(1).max(50).default(10),
   }),
 });
+
+export const operationsMemberParamsSchema = z.object({
+  params: z.object({
+    memberId: z
+      .string()
+      .trim()
+      .regex(/^[a-fA-F0-9]{24}$/, 'memberId must be a valid student ID'),
+  }),
+});

@@ -1,11 +1,22 @@
 import React, { useState } from 'react';
-import { ChevronLeft, ChevronRight, Users } from 'lucide-react';
+import {
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  ShieldCheck,
+  Users,
+  XCircle,
+} from 'lucide-react';
 import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
 import { Card } from '../../components/ui/Card';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { ErrorState } from '../../components/ui/ErrorState';
 import { Skeleton } from '../../components/ui/Skeleton';
+import {
+  MemberVerificationResult,
+  verifyOperationsMember,
+} from './operationsApi';
 import { OperationsSearchBar } from './OperationsSearchBar';
 import { useMemberSearch } from './useMemberSearch';
 
@@ -49,17 +60,49 @@ const getMembershipStatusVariant = (
   }
 };
 
+interface VerificationStateEntry {
+  isLoading: boolean;
+  result?: MemberVerificationResult;
+  error?: string;
+}
+
 export const MemberSearchSection: React.FC = () => {
   const [inputValue, setInputValue] = useState('');
   const [validationError, setValidationError] = useState<string | undefined>();
   const [submittedQuery, setSubmittedQuery] = useState<string | null>(null);
   const [page, setPage] = useState(1);
+  const [verifications, setVerifications] = useState<Record<string, VerificationStateEntry>>({});
 
   const { data, isLoading, isFetching, isError, error, refetch } = useMemberSearch(
     submittedQuery,
     page,
     5
   );
+
+  const handleVerifyMembership = async (memberId: string) => {
+    setVerifications((prev) => ({
+      ...prev,
+      [memberId]: { isLoading: true },
+    }));
+
+    try {
+      const result = await verifyOperationsMember(memberId);
+      setVerifications((prev) => ({
+        ...prev,
+        [memberId]: { isLoading: false, result },
+      }));
+    } catch (err) {
+      const apiErr = err as ApiErrorShape;
+      const errMessage =
+        apiErr?.response?.data?.message ||
+        apiErr?.message ||
+        'Unable to verify membership eligibility.';
+      setVerifications((prev) => ({
+        ...prev,
+        [memberId]: { isLoading: false, error: errMessage },
+      }));
+    }
+  };
 
   const handleSearch = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -97,6 +140,7 @@ export const MemberSearchSection: React.FC = () => {
     setValidationError(undefined);
     setSubmittedQuery(null);
     setPage(1);
+    setVerifications({});
   };
 
   const members = data?.members ?? [];
@@ -179,8 +223,92 @@ export const MemberSearchSection: React.FC = () => {
                         <Badge variant={getMembershipStatusVariant(member.membershipStatus)}>
                           {member.membershipStatus || 'NONE'}
                         </Badge>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          isLoading={Boolean(verifications[member.id]?.isLoading)}
+                          disabled={Boolean(verifications[member.id]?.isLoading)}
+                          onClick={() => void handleVerifyMembership(member.id)}
+                        >
+                          <ShieldCheck className="h-3.5 w-3.5" />
+                          <span>
+                            {verifications[member.id]?.isLoading
+                              ? 'Verifying...'
+                              : 'Verify Membership'}
+                          </span>
+                        </Button>
                       </div>
                     </div>
+
+                    {verifications[member.id]?.error && (
+                      <div className="mt-3">
+                        <ErrorState
+                          message={verifications[member.id].error}
+                          onRetry={() => void handleVerifyMembership(member.id)}
+                        />
+                      </div>
+                    )}
+
+                    {verifications[member.id]?.result && (
+                      <div
+                        className={`mt-3 rounded-lg border p-3 text-xs ${
+                          verifications[member.id].result!.eligible
+                            ? 'border-emerald-200 bg-emerald-50/70 text-emerald-950'
+                            : 'border-red-200 bg-red-50/70 text-red-950'
+                        }`}
+                        aria-label={`Verification result for ${member.studentName}`}
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex items-center gap-2">
+                            {verifications[member.id].result!.eligible ? (
+                              <CheckCircle2 className="h-4 w-4 text-emerald-700" />
+                            ) : (
+                              <XCircle className="h-4 w-4 text-red-700" />
+                            )}
+                            <Badge
+                              variant={
+                                verifications[member.id].result!.eligible ? 'success' : 'danger'
+                              }
+                            >
+                              {verifications[member.id].result!.eligible
+                                ? 'Eligible'
+                                : 'Ineligible'}
+                            </Badge>
+                            <span className="font-semibold">
+                              Status: {verifications[member.id].result!.currentStatus}
+                            </span>
+                          </div>
+                          {verifications[member.id].result!.membershipPlan && (
+                            <span className="font-medium">
+                              Plan: {verifications[member.id].result!.membershipPlan}
+                              {verifications[member.id].result!.accessHours
+                                ? ` (${verifications[member.id].result!.accessHours})`
+                                : ''}
+                            </span>
+                          )}
+                        </div>
+
+                        <div className="mt-2 flex flex-wrap gap-x-6 gap-y-1">
+                          <span>
+                            Validity Period:{' '}
+                            <strong>
+                              {verifications[member.id].result!.startDate &&
+                              verifications[member.id].result!.endDate
+                                ? `${formatDate(verifications[member.id].result!.startDate!)} – ${formatDate(verifications[member.id].result!.endDate!)}`
+                                : '—'}
+                            </strong>
+                          </span>
+                          {!verifications[member.id].result!.eligible &&
+                            verifications[member.id].result!.reason && (
+                              <span>
+                                Reason:{' '}
+                                <strong>{verifications[member.id].result!.reason}</strong>
+                              </span>
+                            )}
+                        </div>
+                      </div>
+                    )}
 
                     <div className="mt-3 flex flex-wrap gap-x-6 gap-y-1 text-xs text-stone-600">
                       <span>
