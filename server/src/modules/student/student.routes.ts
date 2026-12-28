@@ -3,6 +3,7 @@ import { ROLES } from '../../constants/roles';
 import { authenticate, authorize } from '../../middleware/authMiddleware';
 import { validate } from '../../middleware/validate';
 import * as studentController from './student.controller';
+import * as studentOrdersController from './studentOrders.controller';
 import {
   autoRenewSchema,
   bookingIdParamSchema,
@@ -99,5 +100,8 @@ router.delete('/lockers/:id', validate(lockerIdParamSchema), studentController.c
 router.get('/invites', studentController.getInvites);
 router.post('/bookings/:id/invite', validate(createInviteSchema), studentController.inviteBuddy);
 router.patch('/invites/:id/respond', validate(respondInviteSchema), studentController.respondInvite);
+
+router.get('/orders/my', studentOrdersController.getMyOrders);
+router.get('/orders/:id', studentOrdersController.getMyOrderById);
 
 export default router;
