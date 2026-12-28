@@ -2,17 +2,22 @@ import { NextFunction, Response } from 'express';
 import { AuthRequest } from '../../middleware/authMiddleware';
 import { sendSuccess } from '../../utils/apiResponse';
 import {
+  ArrivalFilter,
   getTodayOperationsOverview,
   getUpcomingOperationsBookings,
 } from './operationsService';
 
 export const getTodayOverview = async (
-  _req: AuthRequest,
+  req: AuthRequest,
   res: Response,
   next: NextFunction
 ) => {
   try {
-    const overview = await getTodayOperationsOverview();
+    const arrivalStatus = req.query.arrivalStatus
+      ? (String(req.query.arrivalStatus).trim().toUpperCase() as ArrivalFilter)
+      : undefined;
+
+    const overview = await getTodayOperationsOverview({ arrivalStatus });
     return sendSuccess(
       res,
       200,

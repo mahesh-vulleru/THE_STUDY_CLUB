@@ -65,12 +65,44 @@ export interface OperationsBookingsData {
   bookings: OperationalBookingItem[];
 }
 
+export type ArrivalStatus = 'EXPECTED' | 'ARRIVED' | 'NO_SHOW';
+export type ArrivalFilter = 'ALL' | ArrivalStatus;
+
+export interface StudentArrivalItem {
+  id: string;
+  bookingReference: string;
+  studentName: string;
+  membershipId: string | null;
+  seatNumber: string | null;
+  workspace: string;
+  expectedArrivalTime: string;
+  actualArrivalTime: string | null;
+  arrivalStatus: ArrivalStatus;
+  bookingStatus: string;
+}
+
+export interface TodayArrivalsOverview {
+  filter: ArrivalFilter;
+  counts: {
+    totalExpected: number;
+    arrived: number;
+    pending: number;
+    noShow: number;
+  };
+  items: StudentArrivalItem[];
+}
+
+export interface TodayOperationsParams {
+  arrivalStatus?: ArrivalFilter;
+}
+
 export interface TodayOperationsOverview {
   date: string;
   lastUpdatedAt: string;
   summary: OperationsSummary;
   spaces: SpaceOperationsOverview[];
   upcomingSchedule: UpcomingBookingItem[];
+  arrivals?: TodayArrivalsOverview;
 }
 
 interface ApiEnvelope<T> {
@@ -79,8 +111,17 @@ interface ApiEnvelope<T> {
   data: T;
 }
 
-export const fetchTodayOperations = async (): Promise<TodayOperationsOverview> => {
-  const response = await apiClient.get<ApiEnvelope<TodayOperationsOverview>>('/operations/today');
+export const fetchTodayOperations = async (
+  params: TodayOperationsParams = {}
+): Promise<TodayOperationsOverview> => {
+  const queryParams =
+    params.arrivalStatus && params.arrivalStatus !== 'ALL'
+      ? { arrivalStatus: params.arrivalStatus }
+      : undefined;
+  const response = await apiClient.get<ApiEnvelope<TodayOperationsOverview>>(
+    '/operations/today',
+    queryParams ? { params: queryParams } : undefined
+  );
   return response.data.data;
 };
 
