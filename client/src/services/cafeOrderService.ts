@@ -1,6 +1,12 @@
 import apiClient from './api';
 
-export type CafeOrderStatus = 'NEW' | 'ACTIVE' | 'COMPLETED' | 'CANCELLED';
+export type CafeOrderStatus =
+  | 'NEW'
+  | 'ACCEPTED'
+  | 'REJECTED'
+  | 'ACTIVE'
+  | 'COMPLETED'
+  | 'CANCELLED';
 
 export interface CafeOrderItem {
   menuItem: string;
@@ -10,10 +16,18 @@ export interface CafeOrderItem {
   lineTotal: number;
 }
 
+export interface CafeOrderStatusHistoryEntry {
+  status: CafeOrderStatus;
+  changedBy?: string;
+  reason?: string;
+  changedAt: string;
+}
+
 export interface CafeOrder {
   _id: string;
   orderNumber: string;
   student: { _id: string; fullName: string; email: string } | null;
+  handledBy?: { _id: string; fullName: string; role: string } | null;
   items: CafeOrderItem[];
   deliveryLocation: {
     type: 'TABLE' | 'CABIN' | 'PICKUP';
@@ -22,6 +36,8 @@ export interface CafeOrder {
   totalAmount: number;
   currency: string;
   status: CafeOrderStatus;
+  rejectionReason?: string;
+  statusHistory?: CafeOrderStatusHistoryEntry[];
   notes?: string;
   createdAt: string;
   updatedAt: string;
@@ -65,5 +81,20 @@ export const cafeOrderService = {
       newCount: res.data.data.newCount ?? 0,
       meta: res.data.meta ?? { total: orders.length, page: 1, limit: 20, totalPages: 1 },
     };
+  },
+
+  async accept(id: string): Promise<CafeOrder> {
+    const res = await apiClient.patch<ApiEnvelope<{ order: CafeOrder }>>(
+      `/cafe/orders/${id}/accept`
+    );
+    return res.data.data.order;
+  },
+
+  async reject(id: string, reason: string): Promise<CafeOrder> {
+    const res = await apiClient.patch<ApiEnvelope<{ order: CafeOrder }>>(
+      `/cafe/orders/${id}/reject`,
+      { reason }
+    );
+    return res.data.data.order;
   },
 };
