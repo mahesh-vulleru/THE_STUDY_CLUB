@@ -51,3 +51,9 @@ export const paymentIdParamSchema = z.object({
     id: z.string().regex(objectIdRegex, 'Invalid payment ID'),
   }),
 });
+
+export const notificationIdParamSchema = z.object({
+  params: z.object({
+    id: z.string().regex(objectIdRegex, 'Invalid notification ID'),
+  }),
+});
