@@ -1,15 +1,16 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Download, Eye, HelpCircle, Receipt } from 'lucide-react';
+import { Download, Eye, HelpCircle, LifeBuoy, Receipt } from 'lucide-react';
 import { Card } from '../../../components/ui/Card';
 import { Badge } from '../../../components/ui/Badge';
 import { Button } from '../../../components/ui/Button';
+import { Input } from '../../../components/ui/Input';
 import { Modal } from '../../../components/ui/Modal';
 import { Skeleton } from '../../../components/ui/Skeleton';
 import { EmptyState } from '../../../components/ui/EmptyState';
 import { ErrorState } from '../../../components/ui/ErrorState';
 import { studentService } from '../studentService';
-import { StudentPaymentItem, StudentReceipt } from '../types';
+import { StudentPaymentItem, StudentReceipt, SupportTicketItem } from '../types';
 
 const formatCurrency = (amount: number, currency = 'INR') =>
   new Intl.NumberFormat('en-IN', {
@@ -33,18 +34,32 @@ const statusVariant = (status: string) => {
 
 export const PaymentsTab: React.FC = () => {
   const [payments, setPayments] = useState<StudentPaymentItem[]>([]);
+  const [tickets, setTickets] = useState<SupportTicketItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [receipt, setReceipt] = useState<StudentReceipt | null>(null);
   const [loadingReceiptId, setLoadingReceiptId] = useState<string | null>(null);
   const [downloading, setDownloading] = useState(false);
 
+  const [ticketOpen, setTicketOpen] = useState(false);
+  const [ticketForm, setTicketForm] = useState({
+    category: 'PAYMENT' as 'PAYMENT' | 'BOOKING' | 'MEMBERSHIP' | 'FACILITY' | 'OTHER',
+    subject: '',
+    message: '',
+    paymentRef: '',
+  });
+  const [submittingTicket, setSubmittingTicket] = useState(false);
+
   const loadPayments = useCallback(async () => {
     setIsLoading(true);
     setError(null);
     try {
-      const data = await studentService.getPayments();
-      setPayments(data);
+      const [payData, ticketData] = await Promise.all([
+        studentService.getPayments(),
+        studentService.getTickets(),
+      ]);
+      setPayments(payData);
+      setTickets(ticketData);
     } catch (err: unknown) {
       setError(
         (err as { response?: { data?: { message?: string } } })?.response?.data?.message ||
@@ -54,6 +69,38 @@ export const PaymentsTab: React.FC = () => {
       setIsLoading(false);
     }
   }, []);
+
+  const openSupportForRef = (ref?: string | null) => {
+    setTicketForm({
+      category: 'PAYMENT',
+      subject: ref ? `Issue with payment ${ref}` : '',
+      message: '',
+      paymentRef: ref || '',
+    });
+    setTicketOpen(true);
+  };
+
+  const handleCreateTicket = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSubmittingTicket(true);
+    try {
+      await studentService.createTicket({
+        category: ticketForm.category,
+        subject: ticketForm.subject.trim(),
+        message: ticketForm.message.trim(),
+        paymentRef: ticketForm.paymentRef.trim() || undefined,
+      });
+      setTicketOpen(false);
+      await loadPayments();
+    } finally {
+      setSubmittingTicket(false);
+    }
+  };
+
+  const handleCloseTicket = async (id: string) => {
+    await studentService.closeTicket(id);
+    await loadPayments();
+  };
 
   useEffect(() => {
     loadPayments();
@@ -107,11 +154,16 @@ export const PaymentsTab: React.FC = () => {
               View transaction history and download server-generated receipts.
             </p>
           </div>
-          <Link to="/contact">
-            <Button variant="outline" size="sm">
-              <HelpCircle className="h-4 w-4" /> Billing Support
+          <div className="flex flex-wrap gap-2">
+            <Button size="sm" onClick={() => openSupportForRef()}>
+              <LifeBuoy className="h-4 w-4" /> New Support Ticket
             </Button>
-          </Link>
+            <Link to="/contact">
+              <Button variant="outline" size="sm">
+                <HelpCircle className="h-4 w-4" /> Contact Page
+              </Button>
+            </Link>
+          </div>
         </div>
 
         {payments.length === 0 ? (
@@ -168,11 +220,13 @@ export const PaymentsTab: React.FC = () => {
                             <Eye className="h-3.5 w-3.5" /> Receipt
                           </Button>
                           {p.needsSupport && (
-                            <Link to="/contact">
-                              <Button variant="ghost" size="sm">
-                                Support
-                              </Button>
-                            </Link>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => openSupportForRef(p.transactionRef)}
+                            >
+                              Raise Ticket
+                            </Button>
                           )}
                         </div>
                       </td>
@@ -184,6 +238,115 @@ export const PaymentsTab: React.FC = () => {
           </div>
         )}
       </Card>
+
+      {/* Support Tickets */}
+      <Card>
+        <h3 className="flex items-center gap-2 font-serif text-xl font-bold text-[#17251D]">
+          <LifeBuoy className="h-5 w-5 text-[#B89550]" /> My Support Tickets
+        </h3>
+        {tickets.length === 0 ? (
+          <p className="mt-3 text-sm text-stone-500">No support tickets raised.</p>
+        ) : (
+          <div className="mt-4 space-y-3">
+            {tickets.map((t) => (
+              <div
+                key={t.id}
+                className="flex flex-col justify-between gap-3 rounded-xl border border-stone-200 p-4 sm:flex-row sm:items-start"
+              >
+                <div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-mono text-xs text-stone-500">{t.reference}</span>
+                    <Badge variant="neutral">{t.category}</Badge>
+                    <Badge
+                      variant={
+                        t.status === 'RESOLVED'
+                          ? 'success'
+                          : t.status === 'CLOSED'
+                            ? 'neutral'
+                            : 'warning'
+                      }
+                    >
+                      {t.status}
+                    </Badge>
+                  </div>
+                  <p className="mt-1 font-semibold text-[#17251D]">{t.subject}</p>
+                  <p className="mt-0.5 text-sm text-stone-600">{t.message}</p>
+                  {t.paymentRef && (
+                    <p className="mt-1 font-mono text-xs text-stone-500">Ref: {t.paymentRef}</p>
+                  )}
+                </div>
+                {t.status !== 'CLOSED' && (
+                  <Button variant="outline" size="sm" onClick={() => handleCloseTicket(t.id)}>
+                    Close
+                  </Button>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+      </Card>
+
+      <Modal
+        isOpen={ticketOpen}
+        onClose={() => setTicketOpen(false)}
+        title="Raise Support Ticket"
+      >
+        <form onSubmit={handleCreateTicket} className="space-y-4">
+          <div>
+            <label className="mb-1 block text-xs font-semibold uppercase tracking-wider text-[#26382B]">
+              Category
+            </label>
+            <select
+              value={ticketForm.category}
+              onChange={(e) =>
+                setTicketForm((p) => ({
+                  ...p,
+                  category: e.target.value as 'PAYMENT' | 'BOOKING' | 'MEMBERSHIP' | 'FACILITY' | 'OTHER',
+                }))
+              }
+              className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm"
+            >
+              <option value="PAYMENT">Payment</option>
+              <option value="BOOKING">Booking</option>
+              <option value="MEMBERSHIP">Membership</option>
+              <option value="FACILITY">Facility</option>
+              <option value="OTHER">Other</option>
+            </select>
+          </div>
+          <Input
+            label="Subject"
+            value={ticketForm.subject}
+            onChange={(e) => setTicketForm((p) => ({ ...p, subject: e.target.value }))}
+            required
+            minLength={3}
+            maxLength={140}
+          />
+          <Input
+            label="Payment Reference (Optional)"
+            value={ticketForm.paymentRef}
+            onChange={(e) => setTicketForm((p) => ({ ...p, paymentRef: e.target.value }))}
+            maxLength={80}
+          />
+          <textarea
+            value={ticketForm.message}
+            onChange={(e) => setTicketForm((p) => ({ ...p, message: e.target.value }))}
+            rows={3}
+            required
+            minLength={5}
+            maxLength={1500}
+            placeholder="Describe your issue..."
+            className="w-full rounded-lg border border-stone-300 bg-white px-3.5 py-2.5 text-sm"
+          />
+          <div className="flex justify-end gap-2">
+            <Button variant="outline" size="sm" type="button" onClick={() => setTicketOpen(false)}>
+              Cancel
+            </Button>
+            <Button size="sm" type="submit" isLoading={submittingTicket}>
+              Submit Ticket
+            </Button>
+          </div>
+        </form>
+      </Modal>
 
       <Modal
         isOpen={!!receipt}

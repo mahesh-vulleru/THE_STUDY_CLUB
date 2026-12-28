@@ -21,6 +21,7 @@ import { Subscription } from '../../models/Subscription';
 import { AppError } from '../../utils/AppError';
 import { EventRsvp } from './eventRsvp.model';
 import { FavoriteSeat } from './favoriteSeat.model';
+import { SupportTicket } from './supportTicket.model';
 import { WaitlistEntry } from './waitlist.model';
 
 export const getStudentOverview = async (userId: string) => {
@@ -1188,4 +1189,64 @@ export const deleteStudentReview = async (userId: string, reviewId: string) => {
   });
   if (!deleted) throw new AppError('Review not found.', 404);
   return { id: deleted._id.toString(), deleted: true };
+};
+
+const makeTicketRef = (id: string) => `TSC-TKT-${id.slice(-6).toUpperCase()}`;
+
+export const getSupportTickets = async (userId: string) => {
+  const tickets = await SupportTicket.find({ user: new Types.ObjectId(userId) })
+    .sort({ createdAt: -1 })
+    .limit(50);
+
+  return tickets.map((t) => ({
+    id: t._id.toString(),
+    reference: makeTicketRef(t._id.toString()),
+    category: t.category,
+    subject: t.subject,
+    message: t.message,
+    paymentRef: t.paymentRef || null,
+    status: t.status,
+    createdAt: t.createdAt,
+  }));
+};
+
+export const createSupportTicket = async (
+  userId: string,
+  input: {
+    category: 'PAYMENT' | 'BOOKING' | 'MEMBERSHIP' | 'FACILITY' | 'OTHER';
+    subject: string;
+    message: string;
+    paymentRef?: string;
+  }
+) => {
+  // Status is strictly server-set to OPEN.
+  const ticket = await SupportTicket.create({
+    user: new Types.ObjectId(userId),
+    category: input.category,
+    subject: input.subject,
+    message: input.message,
+    paymentRef: input.paymentRef || undefined,
+    status: 'OPEN',
+  });
+
+  return {
+    id: ticket._id.toString(),
+    reference: makeTicketRef(ticket._id.toString()),
+    category: ticket.category,
+    subject: ticket.subject,
+    message: ticket.message,
+    paymentRef: ticket.paymentRef || null,
+    status: ticket.status,
+    createdAt: ticket.createdAt,
+  };
+};
+
+export const closeSupportTicket = async (userId: string, ticketId: string) => {
+  const ticket = await SupportTicket.findOneAndUpdate(
+    { _id: ticketId, user: new Types.ObjectId(userId) },
+    { status: 'CLOSED' },
+    { new: true }
+  );
+  if (!ticket) throw new AppError('Support ticket not found.', 404);
+  return { id: ticket._id.toString(), status: ticket.status };
 };
