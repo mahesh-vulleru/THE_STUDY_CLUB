@@ -1,22 +1,28 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { LayoutDashboard, User } from 'lucide-react';
+import { LayoutDashboard, CreditCard, User } from 'lucide-react';
 import { DashboardShell, NavItem } from '../../components/layout/DashboardShell';
 import { useAuth } from '../../context/AuthContext';
 import { studentService } from '../../modules/student/studentService';
 import { StudentOverview } from '../../modules/student/types';
 import { OverviewTab } from '../../modules/student/components/OverviewTab';
+import { MembershipTab } from '../../modules/student/components/MembershipTab';
 import { ProfileTab } from '../../modules/student/components/ProfileTab';
 
 const studentNav: NavItem[] = [
   { label: 'Overview', to: '/dashboard/student?tab=overview', icon: LayoutDashboard },
+  { label: 'Membership', to: '/dashboard/student?tab=membership', icon: CreditCard },
   { label: 'Profile', to: '/dashboard/student?tab=profile', icon: User },
 ];
+
+type TabKey = 'overview' | 'membership' | 'profile';
 
 export const StudentDashboard: React.FC = () => {
   const { user } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
-  const activeTab = searchParams.get('tab') === 'profile' ? 'profile' : 'overview';
+  const rawTab = searchParams.get('tab');
+  const activeTab: TabKey =
+    rawTab === 'membership' || rawTab === 'profile' ? rawTab : 'overview';
 
   const [overview, setOverview] = useState<StudentOverview | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -53,13 +59,17 @@ export const StudentDashboard: React.FC = () => {
           Welcome, {user?.fullName}
         </h2>
         <p className="text-sm text-stone-600">
-          {activeTab === 'profile'
-            ? 'Manage your personal details and account status.'
-            : 'Your Space. Your Focus. Your Future.'}
+          {activeTab === 'membership'
+            ? 'Browse plans, check your current subscription, and view renewal history.'
+            : activeTab === 'profile'
+              ? 'Manage your personal details and account status.'
+              : 'Your Space. Your Focus. Your Future.'}
         </p>
       </div>
 
-      {activeTab === 'profile' ? (
+      {activeTab === 'membership' ? (
+        <MembershipTab onChanged={loadOverview} />
+      ) : activeTab === 'profile' ? (
         <ProfileTab overview={overview} />
       ) : (
         <OverviewTab
