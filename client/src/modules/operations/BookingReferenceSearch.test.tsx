@@ -11,6 +11,7 @@ vi.mock('./operationsApi', () => ({
   fetchOperationsOccupancy: vi.fn(),
   verifyOperationsBooking: vi.fn(),
   checkInBooking: vi.fn(),
+  checkOutCheckIn: vi.fn(),
 }));
 
 const renderWithQueryClient = (ui: React.ReactElement) => {

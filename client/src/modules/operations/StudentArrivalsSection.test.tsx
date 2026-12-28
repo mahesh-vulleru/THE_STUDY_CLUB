@@ -8,6 +8,7 @@ import * as operationsApi from './operationsApi';
 vi.mock('./operationsApi', () => ({
   fetchTodayOperations: vi.fn(),
   fetchUpcomingBookings: vi.fn(),
+  checkOutCheckIn: vi.fn(),
 }));
 
 const renderWithQueryClient = (ui: React.ReactElement) => {
@@ -60,6 +61,7 @@ const baseOverview: operationsApi.TodayOperationsOverview = {
         actualArrivalTime: '2026-12-28T04:05:00.000Z',
         arrivalStatus: 'ARRIVED',
         bookingStatus: 'CHECKED_IN',
+        checkInId: 'ci-arr-1',
       },
       {
         id: 'arr-2',
@@ -212,5 +214,62 @@ describe('StudentArrivalsSection', () => {
       expect(screen.getByText('Aarav Mehta')).toBeTruthy();
     });
     expect(operationsApi.fetchTodayOperations).toHaveBeenCalledTimes(2);
+  });
+
+  it('opens check-out modal for active check-ins, disables button while submitting, and shows duration or error', async () => {
+    vi.mocked(operationsApi.fetchTodayOperations).mockResolvedValue(baseOverview);
+    vi.mocked(operationsApi.checkOutCheckIn)
+      .mockRejectedValueOnce({
+        response: {
+          status: 409,
+          data: { message: 'Student is already checked out or check-in is no longer active.' },
+        },
+        message: 'Conflict',
+      })
+      .mockResolvedValueOnce({
+        checkIn: {
+          id: 'ci-arr-1',
+          studentId: 'stu-1',
+          bookingId: 'arr-1',
+          bookingReference: 'BK-AAA111',
+          spaceId: 'space-1',
+          seatId: 'seat-1',
+          checkedInBy: 'staff-1',
+          checkedOutBy: 'staff-1',
+          checkedInAt: '2026-12-28T04:05:00.000Z',
+          checkedOutAt: '2026-12-28T05:30:00.000Z',
+          durationMinutes: 85,
+          durationSeconds: 5100,
+          status: 'COMPLETED',
+        },
+      });
+
+    renderWithQueryClient(<StudentArrivalsSection />);
+
+    await waitFor(() => {
+      expect(screen.getByText('Aarav Mehta')).toBeTruthy();
+    });
+
+    const checkOutBtn = screen.getByRole('button', { name: /^check out$/i });
+    fireEvent.click(checkOutBtn);
+
+    expect(screen.getByText('Confirm Student Check-Out')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /confirm check-out/i }));
+
+    await waitFor(() => {
+      expect(
+        screen.getAllByText('Student is already checked out or check-in is no longer active.')
+          .length
+      ).toBeGreaterThan(0);
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /confirm check-out/i }));
+
+    await waitFor(() => {
+      expect(
+        screen.getByText('Aarav Mehta (BK-AAA111) checked out successfully (85 min session).')
+      ).toBeTruthy();
+    });
+    expect(operationsApi.checkOutCheckIn).toHaveBeenCalledWith('ci-arr-1');
   });
 });

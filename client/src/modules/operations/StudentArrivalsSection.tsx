@@ -1,12 +1,17 @@
 import React, { useState } from 'react';
-import { RefreshCw, UserCheck } from 'lucide-react';
+import { LogOut, RefreshCw, UserCheck, X } from 'lucide-react';
 import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
 import { Card } from '../../components/ui/Card';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { ErrorState } from '../../components/ui/ErrorState';
 import { Skeleton } from '../../components/ui/Skeleton';
+import {
+  CheckOutConfirmationModal,
+  CheckOutTargetRecord,
+} from './CheckOutConfirmationModal';
 import { ArrivalFilter, ArrivalStatus } from './operationsApi';
+import { useCheckOutMutation } from './useCheckOutMutation';
 import { useTodayArrivals } from './useTodayArrivals';
 
 interface ApiErrorShape {
@@ -59,9 +64,39 @@ export const StudentArrivalsSection: React.FC = () => {
   const [selectedFilter, setSelectedFilter] = useState<ArrivalFilter>('ALL');
   const { data, isLoading, isError, error, refetch, isFetching } =
     useTodayArrivals(selectedFilter);
+  const checkOutMutation = useCheckOutMutation();
+  const [checkOutTarget, setCheckOutTarget] = useState<CheckOutTargetRecord | null>(null);
+  const [notification, setNotification] = useState<{
+    type: 'success' | 'error';
+    message: string;
+  } | null>(null);
 
   const handleRefresh = () => {
     void refetch();
+  };
+
+  const handleConfirmCheckOut = async () => {
+    if (!checkOutTarget) return;
+    setNotification(null);
+    try {
+      const res = await checkOutMutation.mutateAsync(checkOutTarget.checkInId);
+      const { bookingReference, durationMinutes } = res.checkIn;
+      const studentName = checkOutTarget.studentName;
+      setCheckOutTarget(null);
+      setNotification({
+        type: 'success',
+        message: `${studentName} (${bookingReference}) checked out successfully (${durationMinutes} min session).`,
+      });
+    } catch (err) {
+      const apiErr = err as ApiErrorShape;
+      setNotification({
+        type: 'error',
+        message:
+          apiErr?.response?.data?.message ||
+          apiErr?.message ||
+          'Unable to complete student check-out.',
+      });
+    }
   };
 
   if (isLoading) {
@@ -210,6 +245,27 @@ export const StudentArrivalsSection: React.FC = () => {
         })}
       </div>
 
+      {notification && (
+        <div
+          role={notification.type === 'success' ? 'status' : 'alert'}
+          className={`mb-4 flex items-center justify-between gap-3 rounded-lg border px-4 py-3 text-xs font-medium ${
+            notification.type === 'success'
+              ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
+              : 'border-red-200 bg-red-50 text-red-900'
+          }`}
+        >
+          <span>{notification.message}</span>
+          <button
+            type="button"
+            aria-label="Dismiss notification"
+            onClick={() => setNotification(null)}
+            className="rounded p-1 hover:bg-black/5"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
+
       {items.length === 0 ? (
         <EmptyState
           title={
@@ -246,7 +302,8 @@ export const StudentArrivalsSection: React.FC = () => {
                 <th className="py-3 pr-4">Seat Number</th>
                 <th className="py-3 pr-4">Expected Arrival</th>
                 <th className="py-3 pr-4">Actual Arrival</th>
-                <th className="py-3">Arrival Status</th>
+                <th className="py-3 pr-4">Arrival Status</th>
+                <th className="py-3">Action</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-stone-100">
@@ -270,10 +327,45 @@ export const StudentArrivalsSection: React.FC = () => {
                   <td className="py-3.5 pr-4 text-stone-700">
                     {item.actualArrivalTime ? formatTime(item.actualArrivalTime) : '—'}
                   </td>
+                  <td className="py-3.5 pr-4">
+                    <div className="flex flex-col items-start gap-1">
+                      <Badge variant={getArrivalBadgeVariant(item.arrivalStatus)}>
+                        {item.bookingStatus === 'COMPLETED'
+                          ? 'Checked Out'
+                          : formatArrivalLabel(item.arrivalStatus)}
+                      </Badge>
+                      {item.bookingStatus === 'COMPLETED' &&
+                        item.durationMinutes !== null &&
+                        item.durationMinutes !== undefined && (
+                          <span className="text-[11px] text-stone-500">
+                            {item.durationMinutes} min session
+                          </span>
+                        )}
+                    </div>
+                  </td>
                   <td className="py-3.5">
-                    <Badge variant={getArrivalBadgeVariant(item.arrivalStatus)}>
-                      {formatArrivalLabel(item.arrivalStatus)}
-                    </Badge>
+                    {item.bookingStatus === 'CHECKED_IN' && item.checkInId && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={checkOutMutation.isPending}
+                        onClick={() => {
+                          checkOutMutation.reset();
+                          setCheckOutTarget({
+                            checkInId: item.checkInId!,
+                            bookingReference: item.bookingReference,
+                            studentName: item.studentName,
+                            workspace: item.workspace,
+                            seatNumber: item.seatNumber,
+                            checkedInAt: item.actualArrivalTime,
+                          });
+                        }}
+                      >
+                        <LogOut className="h-3.5 w-3.5" />
+                        <span>Check Out</span>
+                      </Button>
+                    )}
                   </td>
                 </tr>
               ))}
@@ -281,6 +373,23 @@ export const StudentArrivalsSection: React.FC = () => {
           </table>
         </div>
       )}
+
+      <CheckOutConfirmationModal
+        record={checkOutTarget}
+        isSubmitting={checkOutMutation.isPending}
+        errorMessage={
+          checkOutMutation.isError
+            ? ((checkOutMutation.error as ApiErrorShape)?.response?.data?.message ||
+              checkOutMutation.error?.message ||
+              'Check-out failed.')
+            : null
+        }
+        onClose={() => {
+          checkOutMutation.reset();
+          setCheckOutTarget(null);
+        }}
+        onConfirm={() => void handleConfirmCheckOut()}
+      />
     </Card>
   );
 };

@@ -61,6 +61,8 @@ export interface OperationalBookingItem {
   startTime: string;
   endTime: string;
   status: string;
+  activeCheckInId: string | null;
+  checkedInAt: string | null;
 }
 
 export interface OperationsBookingsFilters {
@@ -99,6 +101,9 @@ export interface StudentArrivalItem {
   actualArrivalTime: string | null;
   arrivalStatus: ArrivalStatus;
   bookingStatus: string;
+  checkInId: string | null;
+  checkedOutAt: string | null;
+  durationMinutes: number | null;
 }
 
 export interface TodayArrivalsOverview {
@@ -430,7 +435,7 @@ export const getTodayOperationsOverview = async (
     arrivedBookingIds.length
       ? CheckIn.find({ booking: { $in: arrivedBookingIds } })
           .sort({ checkedInAt: -1 })
-          .select('booking checkedInAt')
+          .select('_id booking checkedInAt checkedOutAt durationMinutes status')
           .lean()
       : Promise.resolve([]),
     arrivedBookingIds.length
@@ -455,10 +460,25 @@ export const getTodayOperationsOverview = async (
   }
 
   const checkInTimeByBookingId = new Map<string, string>();
+  const activeCheckInIdByBookingId = new Map<string, string>();
+  const checkOutMetaByBookingId = new Map<
+    string,
+    { checkedOutAt: string | null; durationMinutes: number | null }
+  >();
+
   for (const record of checkInRecords) {
     const bId = record.booking.toString();
     if (!checkInTimeByBookingId.has(bId)) {
       checkInTimeByBookingId.set(bId, new Date(record.checkedInAt).toISOString());
+    }
+    if (record.status === CHECK_IN_STATUS.ACTIVE && !activeCheckInIdByBookingId.has(bId)) {
+      activeCheckInIdByBookingId.set(bId, record._id.toString());
+    }
+    if (record.status === CHECK_IN_STATUS.COMPLETED && !checkOutMetaByBookingId.has(bId)) {
+      checkOutMetaByBookingId.set(bId, {
+        checkedOutAt: record.checkedOutAt ? new Date(record.checkedOutAt).toISOString() : null,
+        durationMinutes: record.durationMinutes ?? null,
+      });
     }
   }
   for (const log of checkInLogs) {
@@ -592,6 +612,8 @@ export const getTodayOperationsOverview = async (
         (booking.updatedAt ? new Date(booking.updatedAt).toISOString() : null);
     }
 
+    const checkOutMeta = checkOutMetaByBookingId.get(id);
+
     return {
       id,
       bookingReference: formatBookingReference(id),
@@ -603,6 +625,12 @@ export const getTodayOperationsOverview = async (
       actualArrivalTime,
       arrivalStatus,
       bookingStatus: booking.status,
+      checkInId:
+        booking.status === BOOKING_STATUS.CHECKED_IN
+          ? activeCheckInIdByBookingId.get(id) || null
+          : null,
+      checkedOutAt: checkOutMeta?.checkedOutAt || null,
+      durationMinutes: checkOutMeta?.durationMinutes ?? null,
     };
   });
 
@@ -765,11 +793,33 @@ export const getUpcomingOperationsBookings = async (
     .populate('seat', 'seatCode')
     .lean();
 
+  const checkedInDocIds = docs
+    .filter((doc) => doc.status === BOOKING_STATUS.CHECKED_IN)
+    .map((doc) => doc._id);
+
+  const activeCheckInsForDocs = checkedInDocIds.length
+    ? await CheckIn.find({
+        booking: { $in: checkedInDocIds },
+        status: CHECK_IN_STATUS.ACTIVE,
+      })
+        .select('_id booking checkedInAt')
+        .lean()
+    : [];
+
+  const activeCheckInMap = new Map<string, { id: string; checkedInAt: string }>();
+  for (const ci of activeCheckInsForDocs) {
+    activeCheckInMap.set(ci.booking.toString(), {
+      id: ci._id.toString(),
+      checkedInAt: new Date(ci.checkedInAt).toISOString(),
+    });
+  }
+
   const mappedBookings: OperationalBookingItem[] = docs.map((booking) => {
     const id = booking._id.toString();
     const userDoc = booking.user as unknown as PopulatedName | undefined;
     const spaceDoc = booking.space as unknown as PopulatedName | undefined;
     const seatDoc = booking.seat as unknown as PopulatedName | undefined;
+    const activeCheckIn = activeCheckInMap.get(id);
 
     return {
       id,
@@ -781,6 +831,8 @@ export const getUpcomingOperationsBookings = async (
       startTime: new Date(booking.startTime).toISOString(),
       endTime: new Date(booking.endTime).toISOString(),
       status: booking.status,
+      activeCheckInId: activeCheckIn?.id || null,
+      checkedInAt: activeCheckIn?.checkedInAt || null,
     };
   });
 
@@ -1600,6 +1652,125 @@ export const performStudentCheckIn = async (
       checkedInBy: staffId,
       checkedInAt: now.toISOString(),
       status: checkInRecord.status,
+    },
+  };
+};
+
+export interface StudentCheckOutResult {
+  checkIn: {
+    id: string;
+    studentId: string;
+    bookingId: string;
+    bookingReference: string;
+    spaceId: string;
+    seatId: string | null;
+    checkedInBy: string;
+    checkedOutBy: string;
+    checkedInAt: string;
+    checkedOutAt: string;
+    durationMinutes: number;
+    durationSeconds: number;
+    status: string;
+  };
+}
+
+export const performStudentCheckOut = async (
+  checkInId: string,
+  staffId: string,
+  referenceDate?: Date
+): Promise<StudentCheckOutResult> => {
+  const now = referenceDate ? new Date(referenceDate) : new Date();
+
+  const existing = await CheckIn.findById(checkInId)
+    .select('_id student booking space seat checkedInBy checkedInAt status')
+    .lean();
+
+  if (!existing) {
+    throw new AppError('Check-in record not found.', 404);
+  }
+
+  const studentUser = await User.findById(existing.student).select('role').lean();
+  if (!studentUser || studentUser.role !== ROLES.STUDENT) {
+    throw new AppError('Check-in record not found.', 404);
+  }
+
+  if (existing.status !== CHECK_IN_STATUS.ACTIVE) {
+    throw new AppError(
+      'Student is already checked out or check-in is no longer active.',
+      409
+    );
+  }
+
+  const checkedInAt = new Date(existing.checkedInAt);
+  const durationMs = Math.max(0, now.getTime() - checkedInAt.getTime());
+  const durationMinutes = Math.round(durationMs / 60000);
+  const durationSeconds = Math.round(durationMs / 1000);
+
+  // Atomically transition ACTIVE check-in -> COMPLETED
+  const updatedCheckIn = await CheckIn.findOneAndUpdate(
+    {
+      _id: existing._id,
+      status: CHECK_IN_STATUS.ACTIVE,
+    },
+    {
+      $set: {
+        status: CHECK_IN_STATUS.COMPLETED,
+        checkedOutAt: now,
+        checkedOutBy: staffId,
+        durationMinutes,
+      },
+    },
+    { new: true }
+  );
+
+  if (!updatedCheckIn) {
+    throw new AppError('Check-in has already been checked out.', 409);
+  }
+
+  // Update booking attendance status to COMPLETED
+  await Booking.updateOne(
+    { _id: existing.booking, status: BOOKING_STATUS.CHECKED_IN },
+    { $set: { status: BOOKING_STATUS.COMPLETED } }
+  );
+
+  // Release seat only if currently OCCUPIED (preserve MAINTENANCE or RESERVED states)
+  if (existing.seat) {
+    await Seat.updateOne(
+      { _id: existing.seat, status: SEAT_STATUS.OCCUPIED },
+      { $set: { status: SEAT_STATUS.AVAILABLE } }
+    );
+  }
+
+  await AuditLog.create({
+    actor: staffId,
+    action: 'BOOKING_CHECK_OUT',
+    resource: 'CheckIn',
+    resourceId: existing._id.toString(),
+    metadata: {
+      bookingId: existing.booking.toString(),
+      studentId: existing.student.toString(),
+      seatId: existing.seat ? existing.seat.toString() : null,
+      checkedOutAt: now.toISOString(),
+      durationMinutes,
+    },
+    createdAt: now,
+  });
+
+  return {
+    checkIn: {
+      id: updatedCheckIn._id.toString(),
+      studentId: existing.student.toString(),
+      bookingId: existing.booking.toString(),
+      bookingReference: formatBookingReference(existing.booking.toString()),
+      spaceId: existing.space.toString(),
+      seatId: existing.seat ? existing.seat.toString() : null,
+      checkedInBy: existing.checkedInBy.toString(),
+      checkedOutBy: staffId,
+      checkedInAt: checkedInAt.toISOString(),
+      checkedOutAt: now.toISOString(),
+      durationMinutes,
+      durationSeconds,
+      status: updatedCheckIn.status,
     },
   };
 };

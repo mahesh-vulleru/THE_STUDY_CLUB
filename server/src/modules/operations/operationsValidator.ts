@@ -104,3 +104,12 @@ export const createCheckInSchema = z.object({
       .regex(/^[a-fA-F0-9]{24}$/, 'bookingId must be a valid booking ID'),
   }),
 });
+
+export const checkOutParamsSchema = z.object({
+  params: z.object({
+    id: z
+      .string()
+      .trim()
+      .regex(/^[a-fA-F0-9]{24}$/, 'id must be a valid check-in ID'),
+  }),
+});
