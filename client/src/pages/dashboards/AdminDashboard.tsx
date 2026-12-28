@@ -1,8 +1,9 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { LayoutDashboard, Users, Building2, CreditCard, ShieldCheck, Settings } from 'lucide-react';
 import { DashboardShell, NavItem } from '../../components/layout/DashboardShell';
 import { Card } from '../../components/ui/Card';
 import { Badge } from '../../components/ui/Badge';
+import { apiClient } from '../../services/api';
 
 const adminNav: NavItem[] = [
   { label: 'Overview', to: '/dashboard/admin', icon: LayoutDashboard },
@@ -18,6 +19,36 @@ const dateRanges: DateRange[] = ['Today', 'Last 7 Days', 'Last 30 Days'];
 
 export const AdminDashboard: React.FC = () => {
   const [selectedRange, setSelectedRange] = useState<DateRange>('Last 7 Days');
+  const [activeStudents, setActiveStudents] = useState<number | null>(null);
+  const [loadingStats, setLoadingStats] = useState<boolean>(true);
+  const [statsError, setStatsError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let isMounted = true;
+    const fetchOverviewStats = async () => {
+      try {
+        setLoadingStats(true);
+        setStatsError(null);
+        const res = await apiClient.get('/admin/overview');
+        if (isMounted) {
+          setActiveStudents(res.data?.data?.activeStudents ?? 0);
+        }
+      } catch {
+        if (isMounted) {
+          setStatsError('Unable to load active students.');
+        }
+      } finally {
+        if (isMounted) {
+          setLoadingStats(false);
+        }
+      }
+    };
+
+    fetchOverviewStats();
+    return () => {
+      isMounted = false;
+    };
+  }, []);
 
   return (
     <DashboardShell title="Admin Control Center" roleLabel="Administrator" navItems={adminNav}>
@@ -52,6 +83,19 @@ export const AdminDashboard: React.FC = () => {
             );
           })}
         </div>
+      </div>
+      <div className="mb-6 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
+        <Card>
+          <Badge variant="forest">Live Metric</Badge>
+          <p className="mt-3 text-sm font-medium text-stone-600">Active Students</p>
+          {loadingStats ? (
+            <p className="mt-1 text-2xl font-bold text-stone-400">Loading...</p>
+          ) : statsError ? (
+            <p className="mt-1 text-sm text-red-600">{statsError}</p>
+          ) : (
+            <p className="mt-1 font-serif text-3xl font-bold text-[#17251D]">{activeStudents}</p>
+          )}
+        </Card>
       </div>
     <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
       <Card>
