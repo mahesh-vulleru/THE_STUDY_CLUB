@@ -51,3 +51,67 @@ export interface UpdateProfilePayload {
   institution?: string;
   courseOrField?: string;
 }
+
+export interface MembershipPlan {
+  _id: string;
+  name: string;
+  slug: string;
+  tagline: string;
+  description: string;
+  priceMonthly: number;
+  priceQuarterly?: number;
+  currency: string;
+  features: string[];
+  accessHours: string;
+  isPopular: boolean;
+}
+
+export interface StudentSubscriptionItem {
+  id: string;
+  status: 'ACTIVE' | 'EXPIRED' | 'CANCELLED' | 'PENDING';
+  startDate: string;
+  endDate: string;
+  autoRenew: boolean;
+  createdAt: string;
+  plan: MembershipPlan | null;
+  payment: {
+    id: string;
+    amount: number;
+    currency: string;
+    method: string;
+    status: 'PENDING' | 'PAID' | 'FAILED' | 'REFUNDED';
+    transactionRef: string | null;
+    paidAt: string | null;
+  } | null;
+}
+
+export interface StudentMembershipResponse {
+  currentSubscription: Omit<StudentSubscriptionItem, 'payment'> | null;
+  plans: MembershipPlan[];
+}
+
+export interface CreateSubscriptionPayload {
+  membershipId: string;
+  billingCycle: 'MONTHLY' | 'QUARTERLY';
+  method: 'UPI' | 'CARD' | 'NET_BANKING' | 'CASH';
+  autoRenew?: boolean;
+}
+
+export interface CreateSubscriptionResponse {
+  subscription: {
+    id: string;
+    status: string;
+    startDate: string;
+    endDate: string;
+    autoRenew: boolean;
+    plan: { id: string; name: string; slug: string };
+  };
+  payment: {
+    id: string;
+    amount: number;
+    currency: string;
+    method: string;
+    status: string;
+    transactionRef: string;
+  };
+}
