@@ -10,6 +10,7 @@ import {
   LockersResponse,
   LostFoundItemData,
   SeatAvailabilityResponse,
+  StudentAccountActivity,
   StudentAchievementsResponse,
   StudentAttendanceResponse,
   StudentBookingItem,
@@ -430,5 +431,12 @@ export const studentService = {
       '/student/achievements'
     );
     return res.data.data;
+  },
+
+  async getAccountActivity(): Promise<StudentAccountActivity> {
+    const res = await apiClient.get<ApiEnvelope<{ activity: StudentAccountActivity }>>(
+      '/student/account/activity'
+    );
+    return res.data.data.activity;
   },
 };
