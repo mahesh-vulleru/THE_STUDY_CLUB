@@ -326,3 +326,10 @@ export interface SupportTicketItem {
   status: 'OPEN' | 'IN_PROGRESS' | 'RESOLVED' | 'CLOSED';
   createdAt: string;
 }
+
+export interface StudentPreferences {
+  bookingReminders: boolean;
+  expiryAlerts: boolean;
+  announcements: boolean;
+  emailDigest: boolean;
+}

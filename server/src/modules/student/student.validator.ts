@@ -112,3 +112,25 @@ export const ticketIdParamSchema = z.object({
     id: z.string().regex(objectIdRegex, 'Invalid ticket ID'),
   }),
 });
+
+export const autoRenewSchema = z.object({
+  params: z.object({
+    id: z.string().regex(objectIdRegex, 'Invalid subscription ID'),
+  }),
+  body: z.object({
+    autoRenew: z.boolean(),
+  }),
+});
+
+export const updatePreferencesSchema = z.object({
+  body: z
+    .object({
+      bookingReminders: z.boolean().optional(),
+      expiryAlerts: z.boolean().optional(),
+      announcements: z.boolean().optional(),
+      emailDigest: z.boolean().optional(),
+    })
+    .refine((data) => Object.keys(data).length > 0, {
+      message: 'At least one preference must be provided',
+    }),
+});

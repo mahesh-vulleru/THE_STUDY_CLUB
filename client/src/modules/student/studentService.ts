@@ -15,6 +15,7 @@ import {
   StudentNotificationsResponse,
   StudentOverview,
   StudentPaymentItem,
+  StudentPreferences,
   StudentReceipt,
   StudentReviewItem,
   StudentSpace,
@@ -281,5 +282,28 @@ export const studentService = {
 
   async closeTicket(id: string): Promise<void> {
     await apiClient.patch(`/student/tickets/${id}/close`);
+  },
+
+  async toggleAutoRenew(subscriptionId: string, autoRenew: boolean): Promise<boolean> {
+    const res = await apiClient.patch<ApiEnvelope<{ subscription: { id: string; autoRenew: boolean } }>>(
+      `/student/subscriptions/${subscriptionId}/auto-renew`,
+      { autoRenew }
+    );
+    return res.data.data.subscription.autoRenew;
+  },
+
+  async getPreferences(): Promise<StudentPreferences> {
+    const res = await apiClient.get<ApiEnvelope<{ preferences: StudentPreferences }>>(
+      '/student/preferences'
+    );
+    return res.data.data.preferences;
+  },
+
+  async updatePreferences(payload: Partial<StudentPreferences>): Promise<StudentPreferences> {
+    const res = await apiClient.patch<ApiEnvelope<{ preferences: StudentPreferences }>>(
+      '/student/preferences',
+      payload
+    );
+    return res.data.data.preferences;
   },
 };
