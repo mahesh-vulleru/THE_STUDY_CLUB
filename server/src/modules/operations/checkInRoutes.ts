@@ -6,6 +6,7 @@ import * as operationsController from './operationsController';
 import {
   checkOutParamsSchema,
   createCheckInSchema,
+  getCheckInsQuerySchema,
 } from './operationsValidator';
 
 const router = Router();
@@ -15,6 +16,7 @@ router.use(
   authorize(ROLES.STAFF, ROLES.MANAGER, ROLES.ADMIN, ROLES.SUPER_ADMIN)
 );
 
+router.get('/', validate(getCheckInsQuerySchema), operationsController.getCheckIns);
 router.post('/', validate(createCheckInSchema), operationsController.checkIn);
 router.patch(
   '/:id/checkout',

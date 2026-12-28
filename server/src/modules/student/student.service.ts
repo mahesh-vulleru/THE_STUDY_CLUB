@@ -24,6 +24,7 @@ import { BookingInvite } from './bookingInvite.model';
 import { EventRsvp } from './eventRsvp.model';
 import { FavoriteSeat } from './favoriteSeat.model';
 import { LOCKER_CODES, LockerReservation } from './lockerReservation.model';
+import { LostFoundItem } from './lostFound.model';
 import { PromoCode } from './promoCode.model';
 import { PomodoroSession, StudyGoal } from './studyGoal.model';
 import { StudentPreference } from './studentPreference.model';
@@ -1640,4 +1641,58 @@ export const respondToBookingInvite = async (
   );
   if (!invite) throw new AppError('Invite not found.', 404);
   return { id: invite._id.toString(), status: invite.status };
+};
+
+export const getLostFoundItems = async (userId: string) => {
+  const items = await LostFoundItem.find({
+    $or: [{ status: 'OPEN' }, { reporter: new Types.ObjectId(userId) }],
+  })
+    .sort({ createdAt: -1 })
+    .limit(50);
+
+  // Never leak other students' email/phone on the public club board.
+  return items.map((item) => ({
+    id: item._id.toString(),
+    kind: item.kind,
+    title: item.title,
+    description: item.description,
+    location: item.location,
+    status: item.status,
+    isOwner: item.reporter.toString() === userId,
+    createdAt: item.createdAt,
+  }));
+};
+
+export const createLostFoundItem = async (
+  userId: string,
+  input: { kind: 'LOST' | 'FOUND'; title: string; description: string; location: string }
+) => {
+  const item = await LostFoundItem.create({
+    reporter: new Types.ObjectId(userId),
+    kind: input.kind,
+    title: input.title,
+    description: input.description,
+    location: input.location,
+    status: 'OPEN',
+  });
+  return {
+    id: item._id.toString(),
+    kind: item.kind,
+    title: item.title,
+    description: item.description,
+    location: item.location,
+    status: item.status,
+    isOwner: true,
+    createdAt: item.createdAt,
+  };
+};
+
+export const resolveLostFoundItem = async (userId: string, id: string) => {
+  const item = await LostFoundItem.findOneAndUpdate(
+    { _id: id, reporter: new Types.ObjectId(userId) },
+    { status: 'RESOLVED' },
+    { new: true }
+  );
+  if (!item) throw new AppError('Lost & found item not found.', 404);
+  return { id: item._id.toString(), status: item.status };
 };

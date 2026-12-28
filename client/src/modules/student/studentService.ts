@@ -7,6 +7,7 @@ import {
   CreateSubscriptionResponse,
   FavoriteSeatItem,
   LockersResponse,
+  LostFoundItemData,
   SeatAvailabilityResponse,
   StudentAttendanceResponse,
   StudentBookingItem,
@@ -380,5 +381,25 @@ export const studentService = {
 
   async respondInvite(inviteId: string, status: 'ACCEPTED' | 'DECLINED'): Promise<void> {
     await apiClient.patch(`/student/invites/${inviteId}/respond`, { status });
+  },
+
+  async getLostFound(): Promise<LostFoundItemData[]> {
+    const res = await apiClient.get<ApiEnvelope<{ items: LostFoundItemData[] }>>(
+      '/student/lost-found'
+    );
+    return res.data.data.items;
+  },
+
+  async createLostFound(payload: {
+    kind: 'LOST' | 'FOUND';
+    title: string;
+    description: string;
+    location: string;
+  }): Promise<void> {
+    await apiClient.post('/student/lost-found', payload);
+  },
+
+  async resolveLostFound(id: string): Promise<void> {
+    await apiClient.patch(`/student/lost-found/${id}/resolve`);
   },
 };
