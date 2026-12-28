@@ -1,6 +1,8 @@
 import apiClient from './api';
 
 export type CafeMenuItemStatus = 'ACTIVE' | 'INACTIVE';
+export type CafeItemAvailability = 'AVAILABLE' | 'UNAVAILABLE' | 'SOLD_OUT';
+export type CafeMenuSort = 'name_asc' | 'price_asc' | 'price_desc' | 'newest';
 
 export interface CafeMenuItemCategoryRef {
   _id: string;
@@ -17,8 +19,28 @@ export interface CafeMenuItem {
   imageUrl?: string;
   preparationTimeMinutes: number;
   status: CafeMenuItemStatus;
+  availabilityStatus?: CafeItemAvailability;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface ListMenuItemsParams {
+  search?: string;
+  category?: string;
+  status?: 'ACTIVE' | 'INACTIVE' | 'ALL';
+  availability?: 'AVAILABLE' | 'UNAVAILABLE' | 'SOLD_OUT' | 'ALL';
+  minPrice?: string | number;
+  maxPrice?: string | number;
+  sort?: CafeMenuSort;
+  page?: number;
+  limit?: number;
+}
+
+export interface PaginationMeta {
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
 }
 
 export interface SaveMenuItemPayload {
@@ -34,20 +56,47 @@ interface ApiEnvelope<T> {
   success: boolean;
   message: string;
   data: T;
+  meta?: PaginationMeta;
+}
+
+function buildQuery(params: ListMenuItemsParams): Record<string, string | number> {
+  const query: Record<string, string | number> = {};
+  if (params.search?.trim()) query.search = params.search.trim();
+  if (params.category) query.category = params.category;
+  if (params.status) query.status = params.status;
+  if (params.availability && params.availability !== 'ALL') query.availability = params.availability;
+  if (params.minPrice !== undefined && params.minPrice !== '') query.minPrice = params.minPrice;
+  if (params.maxPrice !== undefined && params.maxPrice !== '') query.maxPrice = params.maxPrice;
+  if (params.sort) query.sort = params.sort;
+  if (params.page) query.page = params.page;
+  if (params.limit) query.limit = params.limit;
+  return query;
 }
 
 export const cafeMenuItemService = {
-  async list(params: { search?: string; category?: string; status?: 'ACTIVE' | 'INACTIVE' | 'ALL' } = {}): Promise<CafeMenuItem[]> {
-    const query: Record<string, string> = {};
-    if (params.search?.trim()) query.search = params.search.trim();
-    if (params.category) query.category = params.category;
-    if (params.status) query.status = params.status;
-
+  async list(params: ListMenuItemsParams = {}): Promise<CafeMenuItem[]> {
     const res = await apiClient.get<ApiEnvelope<{ items: CafeMenuItem[] }>>(
       '/cafe/items',
-      { params: query }
+      { params: buildQuery(params) }
     );
     return res.data.data.items;
+  },
+
+  async listWithMeta(params: ListMenuItemsParams = {}): Promise<{ items: CafeMenuItem[]; meta: PaginationMeta }> {
+    const res = await apiClient.get<ApiEnvelope<{ items: CafeMenuItem[] }>>(
+      '/cafe/items',
+      { params: buildQuery(params) }
+    );
+    const items = res.data.data.items;
+    return {
+      items,
+      meta: res.data.meta ?? {
+        total: items.length,
+        page: params.page ?? 1,
+        limit: params.limit ?? 24,
+        totalPages: 1,
+      },
+    };
   },
 
   async create(payload: SaveMenuItemPayload): Promise<CafeMenuItem> {

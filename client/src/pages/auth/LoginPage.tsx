@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -15,21 +15,45 @@ const loginSchema = z.object({
 
 type LoginForm = z.infer<typeof loginSchema>;
 
+const DEMO_ACCOUNTS = [
+  { label: 'Admin', email: 'admin@studyclub.in', redirect: '/dashboard/admin' },
+  { label: 'Manager', email: 'manager@studyclub.in', redirect: '/dashboard/manager' },
+  { label: 'Staff', email: 'staff@studyclub.in', redirect: '/dashboard/staff' },
+  { label: 'Café', email: 'manager@studyclub.in', redirect: '/dashboard/cafe' },
+  { label: 'Student', email: 'student@studyclub.in', redirect: '/dashboard/student' },
+];
+
 export const LoginPage: React.FC = () => {
   const { login } = useAuth();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const [serverError, setServerError] = useState('');
+  const [targetRedirect, setTargetRedirect] = useState<string | null>(
+    searchParams.get('redirect')
+  );
 
   const {
     register,
     handleSubmit,
+    setValue,
     formState: { errors, isSubmitting },
   } = useForm<LoginForm>({ resolver: zodResolver(loginSchema) });
+
+  const handleQuickFill = (account: (typeof DEMO_ACCOUNTS)[number]) => {
+    setValue('email', account.email, { shouldValidate: true });
+    setValue('password', 'Password123!', { shouldValidate: true });
+    setTargetRedirect(account.redirect);
+    setServerError('');
+  };
 
   const onSubmit = async (data: LoginForm) => {
     setServerError('');
     try {
       const user = await login(data.email, data.password);
+      if (targetRedirect && targetRedirect.startsWith('/dashboard/')) {
+        navigate(targetRedirect);
+        return;
+      }
       if (user.role === 'ADMIN' || user.role === 'SUPER_ADMIN') {
         navigate('/dashboard/admin');
       } else if (user.role === 'MANAGER') {
@@ -86,6 +110,24 @@ export const LoginPage: React.FC = () => {
             Sign In
           </Button>
         </form>
+
+        <div className="mt-5 border-t border-stone-200 pt-4">
+          <p className="mb-2 text-center text-[11px] font-semibold uppercase tracking-wider text-stone-500">
+            Quick Auto-Fill (Demo)
+          </p>
+          <div className="flex flex-wrap justify-center gap-2">
+            {DEMO_ACCOUNTS.map((acc) => (
+              <button
+                key={acc.label}
+                type="button"
+                onClick={() => handleQuickFill(acc)}
+                className="rounded-lg border border-stone-300 bg-[#F5F0E6]/60 px-2.5 py-1 text-xs font-medium text-[#17251D] hover:border-[#B89550] hover:bg-[#B89550]/15 transition-colors"
+              >
+                {acc.label}
+              </button>
+            ))}
+          </div>
+        </div>
 
         <p className="mt-6 text-center text-xs text-stone-600">
           New to THE STUDY CLUB?{' '}

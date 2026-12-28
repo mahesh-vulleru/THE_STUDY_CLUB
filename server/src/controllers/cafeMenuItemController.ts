@@ -15,25 +15,76 @@ export const listCafeMenuItems = async (
   next: NextFunction
 ) => {
   try {
-    const { search, category, status } = req.query as {
+    const {
+      search,
+      category,
+      status,
+      availability,
+      minPrice,
+      maxPrice,
+      sort = 'name_asc',
+      page = '1',
+      limit = '24',
+    } = req.query as {
       search?: string;
       category?: string;
       status?: 'ACTIVE' | 'INACTIVE' | 'ALL';
+      availability?: 'AVAILABLE' | 'UNAVAILABLE' | 'SOLD_OUT' | 'ALL';
+      minPrice?: string;
+      maxPrice?: string;
+      sort?: 'name_asc' | 'price_asc' | 'price_desc' | 'newest';
+      page?: string;
+      limit?: string;
     };
 
     const filter: Record<string, unknown> = {};
     if (status && status !== 'ALL') filter.status = status;
+    if (availability && availability !== 'ALL') filter.availabilityStatus = availability;
     if (category) filter.category = category;
     if (search && search.trim()) {
       filter.name = new RegExp(escapeRegex(search.trim()), 'i');
     }
 
-    const items = await CafeMenuItem.find(filter)
-      .populate('category', 'name status')
-      .sort({ status: 1, name: 1 })
-      .lean();
+    if (minPrice !== undefined || maxPrice !== undefined) {
+      const priceFilter: Record<string, number> = {};
+      if (minPrice !== undefined && minPrice !== '') priceFilter.$gte = Number(minPrice);
+      if (maxPrice !== undefined && maxPrice !== '') priceFilter.$lte = Number(maxPrice);
+      if (Object.keys(priceFilter).length > 0) filter.price = priceFilter;
+    }
 
-    return sendSuccess(res, 200, 'Café menu items retrieved successfully', { items });
+    const sortMap: Record<string, Record<string, 1 | -1>> = {
+      name_asc: { name: 1 },
+      price_asc: { price: 1, name: 1 },
+      price_desc: { price: -1, name: 1 },
+      newest: { createdAt: -1 },
+    };
+
+    const pageNum = Math.max(1, Number(page) || 1);
+    const limitNum = Math.min(100, Math.max(1, Number(limit) || 24));
+    const skip = (pageNum - 1) * limitNum;
+
+    const [items, total] = await Promise.all([
+      CafeMenuItem.find(filter)
+        .populate('category', 'name status')
+        .sort(sortMap[sort] || { name: 1 })
+        .skip(skip)
+        .limit(limitNum)
+        .lean(),
+      CafeMenuItem.countDocuments(filter),
+    ]);
+
+    return sendSuccess(
+      res,
+      200,
+      'Café menu items retrieved successfully',
+      { items },
+      {
+        total,
+        page: pageNum,
+        limit: limitNum,
+        totalPages: Math.max(1, Math.ceil(total / limitNum)),
+      }
+    );
   } catch (error) {
     next(error);
   }

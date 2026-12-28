@@ -11,7 +11,11 @@ import { Input } from '../../components/ui/Input';
 import { Modal } from '../../components/ui/Modal';
 import { Skeleton } from '../../components/ui/Skeleton';
 import { cafeCategoryService } from '../../services/cafeCategoryService';
-import { CafeMenuItem, cafeMenuItemService } from '../../services/cafeMenuItemService';
+import {
+  CafeMenuItem,
+  CafeMenuSort,
+  cafeMenuItemService,
+} from '../../services/cafeMenuItemService';
 
 const cafeNav: NavItem[] = [
   { label: 'Café Overview', to: '/dashboard/cafe', icon: Coffee },
@@ -47,6 +51,10 @@ export const CafeMenuItemsPage: React.FC = () => {
   const queryClient = useQueryClient();
   const [search, setSearch] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('');
+  const [availabilityFilter, setAvailabilityFilter] = useState<'ALL' | 'AVAILABLE' | 'UNAVAILABLE' | 'SOLD_OUT'>('ALL');
+  const [minPrice, setMinPrice] = useState('');
+  const [maxPrice, setMaxPrice] = useState('');
+  const [sortBy, setSortBy] = useState<CafeMenuSort>('name_asc');
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   const [modalOpen, setModalOpen] = useState(false);
@@ -68,10 +76,36 @@ export const CafeMenuItemsPage: React.FC = () => {
   });
 
   const { data: items = [], isLoading, isError, error, refetch } = useQuery({
-    queryKey: ['cafe-menu-items', search, categoryFilter],
-    queryFn: () => cafeMenuItemService.list({ search, category: categoryFilter || undefined }),
+    queryKey: ['cafe-menu-items', search, categoryFilter, availabilityFilter, minPrice, maxPrice, sortBy],
+    queryFn: () =>
+      cafeMenuItemService.list({
+        search,
+        category: categoryFilter || undefined,
+        availability: availabilityFilter,
+        minPrice: minPrice || undefined,
+        maxPrice: maxPrice || undefined,
+        sort: sortBy,
+      }),
     staleTime: 15_000,
   });
+
+  const hasActiveFilters = Boolean(
+    search.trim() ||
+      categoryFilter ||
+      availabilityFilter !== 'ALL' ||
+      minPrice ||
+      maxPrice ||
+      sortBy !== 'name_asc'
+  );
+
+  const clearFilters = () => {
+    setSearch('');
+    setCategoryFilter('');
+    setAvailabilityFilter('ALL');
+    setMinPrice('');
+    setMaxPrice('');
+    setSortBy('name_asc');
+  };
 
   const invalidate = () => {
     queryClient.invalidateQueries({ queryKey: ['cafe-menu-items'] });
@@ -219,31 +253,93 @@ export const CafeMenuItemsPage: React.FC = () => {
           </div>
         )}
 
-        <Card className="flex flex-col gap-3 sm:flex-row sm:items-center">
-          <div className="relative flex-1">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-400" />
-            <input
-              type="search"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search menu items by name..."
-              aria-label="Search menu items"
-              className="w-full rounded-lg border border-stone-300 bg-white py-2 pl-9 pr-3 text-sm text-[#292B28] focus:border-[#26382B] focus:outline-none focus:ring-2 focus:ring-[#26382B]/20"
-            />
+        <Card className="space-y-3">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+            <div className="relative flex-1">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-400" />
+              <input
+                type="search"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search menu items by name..."
+                aria-label="Search menu items"
+                className="w-full rounded-lg border border-stone-300 bg-white py-2 pl-9 pr-3 text-sm text-[#292B28] focus:border-[#26382B] focus:outline-none focus:ring-2 focus:ring-[#26382B]/20"
+              />
+            </div>
+            <select
+              value={categoryFilter}
+              onChange={(e) => setCategoryFilter(e.target.value)}
+              aria-label="Filter by category"
+              className="rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm text-[#292B28] focus:border-[#26382B] focus:outline-none sm:w-48"
+            >
+              <option value="">All Categories</option>
+              {categories.map((cat) => (
+                <option key={cat._id} value={cat._id}>
+                  {cat.name}
+                </option>
+              ))}
+            </select>
+            <select
+              value={availabilityFilter}
+              onChange={(e) => setAvailabilityFilter(e.target.value as 'ALL' | 'AVAILABLE' | 'UNAVAILABLE' | 'SOLD_OUT')}
+              aria-label="Filter by availability"
+              className="rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm text-[#292B28] focus:border-[#26382B] focus:outline-none sm:w-44"
+            >
+              <option value="ALL">All Availability</option>
+              <option value="AVAILABLE">Available</option>
+              <option value="UNAVAILABLE">Unavailable</option>
+              <option value="SOLD_OUT">Sold Out</option>
+            </select>
           </div>
-          <select
-            value={categoryFilter}
-            onChange={(e) => setCategoryFilter(e.target.value)}
-            aria-label="Filter by category"
-            className="rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm text-[#292B28] focus:border-[#26382B] focus:outline-none sm:w-56"
-          >
-            <option value="">All Categories</option>
-            {categories.map((cat) => (
-              <option key={cat._id} value={cat._id}>
-                {cat.name}
-              </option>
-            ))}
-          </select>
+
+          <div className="flex flex-wrap items-center gap-3 border-t border-stone-100 pt-3">
+            <div className="flex items-center gap-2">
+              <input
+                type="number"
+                min="0"
+                step="1"
+                value={minPrice}
+                onChange={(e) => setMinPrice(e.target.value)}
+                placeholder="Min ₹"
+                aria-label="Minimum price"
+                className="w-24 rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-sm text-[#292B28] focus:border-[#26382B] focus:outline-none"
+              />
+              <span className="text-xs text-stone-400">–</span>
+              <input
+                type="number"
+                min="0"
+                step="1"
+                value={maxPrice}
+                onChange={(e) => setMaxPrice(e.target.value)}
+                placeholder="Max ₹"
+                aria-label="Maximum price"
+                className="w-24 rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-sm text-[#292B28] focus:border-[#26382B] focus:outline-none"
+              />
+            </div>
+
+            <select
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value as CafeMenuSort)}
+              aria-label="Sort menu items"
+              className="rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-sm text-[#292B28] focus:border-[#26382B] focus:outline-none"
+            >
+              <option value="name_asc">Sort: Name (A–Z)</option>
+              <option value="price_asc">Sort: Price (Low to High)</option>
+              <option value="price_desc">Sort: Price (High to Low)</option>
+              <option value="newest">Sort: Newest First</option>
+            </select>
+
+            <div className="ml-auto flex items-center gap-3">
+              <span className="text-xs font-medium text-stone-600" role="status">
+                {items.length} {items.length === 1 ? 'item' : 'items'}
+              </span>
+              {hasActiveFilters && (
+                <Button type="button" variant="outline" size="sm" onClick={clearFilters}>
+                  Clear Filters
+                </Button>
+              )}
+            </div>
+          </div>
         </Card>
 
         {isLoading && (

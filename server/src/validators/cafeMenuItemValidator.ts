@@ -13,11 +13,28 @@ const optionalImageUrl = z
   .default('');
 
 export const listMenuItemsSchema = z.object({
-  query: z.object({
-    search: z.string().trim().max(100).optional(),
-    category: z.string().regex(objectIdRegex, 'Invalid category ID').optional(),
-    status: z.enum(['ACTIVE', 'INACTIVE', 'ALL']).optional(),
-  }),
+  query: z
+    .object({
+      search: z.string().trim().max(100).optional(),
+      category: z.string().regex(objectIdRegex, 'Invalid category ID').optional(),
+      status: z.enum(['ACTIVE', 'INACTIVE', 'ALL']).optional(),
+      availability: z.enum(['AVAILABLE', 'UNAVAILABLE', 'SOLD_OUT', 'ALL']).optional(),
+      minPrice: z.coerce.number().min(0, 'Min price cannot be negative').optional(),
+      maxPrice: z.coerce.number().min(0, 'Max price cannot be negative').optional(),
+      sort: z.enum(['name_asc', 'price_asc', 'price_desc', 'newest']).optional(),
+      page: z.coerce.number().int().min(1).optional(),
+      limit: z.coerce.number().int().min(1).max(100).optional(),
+    })
+    .refine(
+      (q) =>
+        q.minPrice === undefined ||
+        q.maxPrice === undefined ||
+        q.minPrice <= q.maxPrice,
+      {
+        message: 'Min price cannot be greater than max price',
+        path: ['minPrice'],
+      }
+    ),
 });
 
 export const createMenuItemSchema = z.object({
