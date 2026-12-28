@@ -39,3 +39,22 @@ Shared profile endpoints reused from `/api/v1/users/me`.
 4. Opens **Book a Seat**, picks zone/date/slot, books an available seat (gets `TSC-BK-` reference).
 5. Opens **Payments**, views transaction & downloads receipt.
 6. Opens **Attendance & Alerts**, reviews session history & marks notification read.
+
+## Bonus Endpoints (Features #1–#10)
+
+| Feature | Method | Path | Notes |
+| --- | --- | --- | --- |
+| Events | `GET` | `/api/v1/student/events` | Lists events with live `seatsLeft` & user RSVP status |
+| Event RSVP | `POST` / `DELETE` | `/api/v1/student/events/:id/rsvp` | Capacity-checked; unique per student |
+| Digital Pass | `GET` | `/api/v1/student/pass` | 15-min HMAC-SHA256 signed check-in token |
+| Favorite Seats | `GET` | `/api/v1/student/favorites/seats` | Saved seats scoped to owner |
+| Add/Remove Favorite | `POST` / `DELETE` | `/api/v1/student/favorites/seats/:seatId` | Owner only |
+| Waitlist | `GET` / `POST` / `DELETE` | `/api/v1/student/waitlist` (`/:id`) | Auto-notifies on overlapping booking cancel |
+| Study Insights | `GET` | `/api/v1/student/insights` | Current/longest streak, 7-day hours, peak slot |
+| Reviews | `GET` / `POST` / `DELETE` | `/api/v1/student/reviews` (`/:id`) | Forces `isApproved: false`; owner-only delete |
+| Support Tickets | `GET` / `POST` | `/api/v1/student/tickets` | Linked to `paymentRef`; server sets `OPEN` |
+| Close Ticket | `PATCH` | `/api/v1/student/tickets/:id/close` | Owner only |
+| Auto-Renew | `PATCH` | `/api/v1/student/subscriptions/:id/auto-renew` | Owner only |
+| Preferences | `GET` / `PATCH` | `/api/v1/student/preferences` | Reminders, expiry alerts, announcements, digest |
+| Referral Code | `GET` | `/api/v1/student/referral` | Returns student's `TSC-REF-` share code |
+| GST CSV Export | `GET` | `/api/v1/student/payments/export` | Taxable + CGST 9% + SGST 9% CSV |
