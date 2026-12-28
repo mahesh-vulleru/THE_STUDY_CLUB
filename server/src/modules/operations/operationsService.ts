@@ -1,0 +1,234 @@
+import { Booking } from '../../models/Booking';
+import { Seat } from '../../models/Seat';
+import { Space } from '../../models/Space';
+import { BOOKING_STATUS, SEAT_STATUS } from '../../constants/statuses';
+
+export interface OperationsSummary {
+  todayTotalBookings: number;
+  upcomingBookings: number;
+  todayArrivals: number;
+  activeCheckIns: number;
+  availableSeats: number;
+  occupancyPercentage: number;
+  totalSeats: number;
+  occupiedSeats: number;
+  maintenanceSeats: number;
+}
+
+export interface SpaceOperationsOverview {
+  id: string;
+  name: string;
+  category: string;
+  floor: string;
+  capacity: number;
+  totalSeats: number;
+  availableSeats: number;
+  occupiedSeats: number;
+  maintenanceSeats: number;
+  occupancyPercentage: number;
+}
+
+export interface UpcomingBookingItem {
+  id: string;
+  memberName: string;
+  spaceName: string;
+  seatCode: string | null;
+  startTime: string;
+  endTime: string;
+  status: string;
+}
+
+export interface TodayOperationsOverview {
+  date: string;
+  lastUpdatedAt: string;
+  summary: OperationsSummary;
+  spaces: SpaceOperationsOverview[];
+  upcomingSchedule: UpcomingBookingItem[];
+}
+
+interface PopulatedName {
+  fullName?: string;
+  name?: string;
+  seatCode?: string;
+}
+
+export const getTodayOperationsOverview = async (
+  referenceDate?: Date
+): Promise<TodayOperationsOverview> => {
+  const now = referenceDate ? new Date(referenceDate) : new Date();
+  const startOfToday = new Date(now);
+  startOfToday.setHours(0, 0, 0, 0);
+
+  const startOfTomorrow = new Date(startOfToday);
+  startOfTomorrow.setDate(startOfTomorrow.getDate() + 1);
+
+  const [todayBookings, upcomingBookings, activeCheckInBookings, upcomingScheduleDocs, activeSpaces] =
+    await Promise.all([
+      Booking.find({
+        startTime: { $lt: startOfTomorrow },
+        endTime: { $gt: startOfToday },
+        status: { $ne: BOOKING_STATUS.CANCELLED },
+      })
+        .select('_id space seat status startTime endTime')
+        .lean(),
+      Booking.countDocuments({
+        status: BOOKING_STATUS.CONFIRMED,
+        startTime: { $gt: now },
+      }),
+      Booking.find({
+        status: BOOKING_STATUS.CHECKED_IN,
+      })
+        .select('_id space seat')
+        .lean(),
+      Booking.find({
+        status: BOOKING_STATUS.CONFIRMED,
+        startTime: { $gt: now, $lt: startOfTomorrow },
+      })
+        .sort({ startTime: 1 })
+        .limit(8)
+        .select('_id user space seat startTime endTime status')
+        .populate('user', 'fullName')
+        .populate('space', 'name')
+        .populate('seat', 'seatCode')
+        .lean(),
+      Space.find({ isActive: true })
+        .select('_id name category floor capacity')
+        .sort({ floor: 1, name: 1 })
+        .lean(),
+    ]);
+
+  const activeSpaceIds = activeSpaces.map((space) => space._id);
+  const seats = activeSpaceIds.length
+    ? await Seat.find({ space: { $in: activeSpaceIds } })
+        .select('_id space status')
+        .lean()
+    : [];
+
+  const spaceOverviews: SpaceOperationsOverview[] = activeSpaces.map((space) => {
+    const spaceId = space._id.toString();
+    const spaceSeats = seats.filter((seat) => seat.space.toString() === spaceId);
+    const spaceCheckIns = activeCheckInBookings.filter(
+      (booking) => booking.space.toString() === spaceId
+    );
+
+    if (spaceSeats.length > 0) {
+      const maintenanceSeats = spaceSeats.filter(
+        (seat) => seat.status === SEAT_STATUS.MAINTENANCE
+      ).length;
+      const operationalSeats = spaceSeats.length - maintenanceSeats;
+
+      const explicitOccupiedIds = new Set(
+        spaceSeats
+          .filter((seat) => seat.status === SEAT_STATUS.OCCUPIED)
+          .map((seat) => seat._id.toString())
+      );
+
+      const nonMaintenanceSeatIds = new Set(
+        spaceSeats
+          .filter((seat) => seat.status !== SEAT_STATUS.MAINTENANCE)
+          .map((seat) => seat._id.toString())
+      );
+
+      const checkedInSeatIds = new Set(
+        spaceCheckIns
+          .filter((booking) => booking.seat && nonMaintenanceSeatIds.has(booking.seat.toString()))
+          .map((booking) => booking.seat!.toString())
+      );
+
+      const occupiedSeatIds = new Set([...explicitOccupiedIds, ...checkedInSeatIds]);
+      const rawAvailableSeats = spaceSeats.filter(
+        (seat) => seat.status === SEAT_STATUS.AVAILABLE && !occupiedSeatIds.has(seat._id.toString())
+      ).length;
+
+      const extraUnassignedCheckIns = Math.max(0, spaceCheckIns.length - occupiedSeatIds.size);
+      const occupiedSeats = Math.min(
+        operationalSeats,
+        occupiedSeatIds.size + extraUnassignedCheckIns
+      );
+      const availableSeats = Math.max(0, rawAvailableSeats - extraUnassignedCheckIns);
+      const occupancyPercentage =
+        operationalSeats > 0 ? Math.round((occupiedSeats / operationalSeats) * 100) : 0;
+
+      return {
+        id: spaceId,
+        name: space.name,
+        category: space.category,
+        floor: space.floor,
+        capacity: space.capacity,
+        totalSeats: spaceSeats.length,
+        availableSeats,
+        occupiedSeats,
+        maintenanceSeats,
+        occupancyPercentage,
+      };
+    }
+
+    const totalSeats = space.capacity;
+    const occupiedSeats = Math.min(totalSeats, spaceCheckIns.length);
+    const availableSeats = Math.max(0, totalSeats - occupiedSeats);
+    const occupancyPercentage = totalSeats > 0 ? Math.round((occupiedSeats / totalSeats) * 100) : 0;
+
+    return {
+      id: spaceId,
+      name: space.name,
+      category: space.category,
+      floor: space.floor,
+      capacity: space.capacity,
+      totalSeats,
+      availableSeats,
+      occupiedSeats,
+      maintenanceSeats: 0,
+      occupancyPercentage,
+    };
+  });
+
+  const totalSeats = spaceOverviews.reduce((sum, item) => sum + item.totalSeats, 0);
+  const availableSeats = spaceOverviews.reduce((sum, item) => sum + item.availableSeats, 0);
+  const occupiedSeats = spaceOverviews.reduce((sum, item) => sum + item.occupiedSeats, 0);
+  const maintenanceSeats = spaceOverviews.reduce((sum, item) => sum + item.maintenanceSeats, 0);
+  const operationalSeats = totalSeats - maintenanceSeats;
+
+  const occupancyPercentage =
+    operationalSeats > 0 ? Math.round((occupiedSeats / operationalSeats) * 100) : 0;
+
+  const todayTotalBookings = todayBookings.length;
+  const todayArrivals = todayBookings.filter(
+    (booking) =>
+      booking.status === BOOKING_STATUS.CHECKED_IN || booking.status === BOOKING_STATUS.COMPLETED
+  ).length;
+  const activeCheckIns = activeCheckInBookings.length;
+
+  const upcomingSchedule: UpcomingBookingItem[] = upcomingScheduleDocs.map((booking) => {
+    const userDoc = booking.user as unknown as PopulatedName | undefined;
+    const spaceDoc = booking.space as unknown as PopulatedName | undefined;
+    const seatDoc = booking.seat as unknown as PopulatedName | undefined;
+
+    return {
+      id: booking._id.toString(),
+      memberName: userDoc?.fullName || 'Member',
+      spaceName: spaceDoc?.name || 'Study Space',
+      seatCode: seatDoc?.seatCode || null,
+      startTime: new Date(booking.startTime).toISOString(),
+      endTime: new Date(booking.endTime).toISOString(),
+      status: booking.status,
+    };
+  });
+
+  return {
+    date: startOfToday.toISOString(),
+    lastUpdatedAt: now.toISOString(),
+    summary: {
+      todayTotalBookings,
+      upcomingBookings,
+      todayArrivals,
+      activeCheckIns,
+      availableSeats,
+      occupancyPercentage,
+      totalSeats,
+      occupiedSeats,
+      maintenanceSeats,
+    },
+    spaces: spaceOverviews,
+    upcomingSchedule,
+  };
+};
