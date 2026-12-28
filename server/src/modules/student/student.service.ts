@@ -21,6 +21,7 @@ import { Subscription } from '../../models/Subscription';
 import { User } from '../../models/User';
 import { AppError } from '../../utils/AppError';
 import { BookingInvite } from './bookingInvite.model';
+import { BookRequest } from './bookRequest.model';
 import { EventRsvp } from './eventRsvp.model';
 import { FavoriteSeat } from './favoriteSeat.model';
 import { LOCKER_CODES, LockerReservation } from './lockerReservation.model';
@@ -1695,4 +1696,53 @@ export const resolveLostFoundItem = async (userId: string, id: string) => {
   );
   if (!item) throw new AppError('Lost & found item not found.', 404);
   return { id: item._id.toString(), status: item.status };
+};
+
+export const getStudentBookRequests = async (userId: string) => {
+  const requests = await BookRequest.find({ user: new Types.ObjectId(userId) })
+    .sort({ createdAt: -1 })
+    .limit(50);
+
+  return requests.map((r) => ({
+    id: r._id.toString(),
+    title: r.title,
+    author: r.author || null,
+    category: r.category,
+    notes: r.notes || null,
+    status: r.status,
+    createdAt: r.createdAt,
+  }));
+};
+
+export const createStudentBookRequest = async (
+  userId: string,
+  input: { title: string; author?: string; category?: string; notes?: string }
+) => {
+  const req = await BookRequest.create({
+    user: new Types.ObjectId(userId),
+    title: input.title,
+    author: input.author || undefined,
+    category: input.category || 'General',
+    notes: input.notes || undefined,
+    status: 'REQUESTED',
+  });
+  return {
+    id: req._id.toString(),
+    title: req.title,
+    author: req.author || null,
+    category: req.category,
+    notes: req.notes || null,
+    status: req.status,
+    createdAt: req.createdAt,
+  };
+};
+
+export const cancelStudentBookRequest = async (userId: string, id: string) => {
+  const updated = await BookRequest.findOneAndUpdate(
+    { _id: id, user: new Types.ObjectId(userId), status: 'REQUESTED' },
+    { status: 'CANCELLED' },
+    { new: true }
+  );
+  if (!updated) throw new AppError('Pending book request not found.', 404);
+  return { id: updated._id.toString(), status: updated.status };
 };

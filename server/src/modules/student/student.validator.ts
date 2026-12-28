@@ -195,3 +195,18 @@ export const lostFoundIdParamSchema = z.object({
     id: z.string().regex(objectIdRegex, 'Invalid item ID'),
   }),
 });
+
+export const createBookRequestSchema = z.object({
+  body: z.object({
+    title: z.string().trim().min(2).max(140),
+    author: z.string().trim().max(100).optional(),
+    category: z.string().trim().max(60).optional(),
+    notes: z.string().trim().max(300).optional(),
+  }),
+});
+
+export const bookRequestIdParamSchema = z.object({
+  params: z.object({
+    id: z.string().regex(objectIdRegex, 'Invalid request ID'),
+  }),
+});

@@ -399,3 +399,13 @@ export interface LostFoundItemData {
   isOwner: boolean;
   createdAt: string;
 }
+
+export interface BookRequestItem {
+  id: string;
+  title: string;
+  author: string | null;
+  category: string;
+  notes: string | null;
+  status: 'REQUESTED' | 'APPROVED' | 'RETURNED' | 'CANCELLED';
+  createdAt: string;
+}
