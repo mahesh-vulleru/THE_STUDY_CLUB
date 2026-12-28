@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Armchair, Bell, Calendar, CheckCircle2, Clock, Star, Zap } from 'lucide-react';
+import { Armchair, Bell, Calendar, CheckCircle2, Clock, Star, Users, Zap } from 'lucide-react';
 import { Card } from '../../../components/ui/Card';
 import { Badge } from '../../../components/ui/Badge';
 import { Button } from '../../../components/ui/Button';
@@ -9,6 +9,7 @@ import { EmptyState } from '../../../components/ui/EmptyState';
 import { ErrorState } from '../../../components/ui/ErrorState';
 import { studentService } from '../studentService';
 import {
+  BookingInvitesResponse,
   FavoriteSeatItem,
   SeatAvailabilityItem,
   SeatAvailabilityState,
@@ -67,6 +68,9 @@ export const BookingsTab: React.FC<{ onChanged?: () => void }> = ({ onChanged })
   const [favorites, setFavorites] = useState<FavoriteSeatItem[]>([]);
   const [waitlist, setWaitlist] = useState<WaitlistEntryItem[]>([]);
   const [waitlistMsg, setWaitlistMsg] = useState<string | null>(null);
+  const [invites, setInvites] = useState<BookingInvitesResponse>({ incoming: [], sent: [] });
+  const [inviteBookingId, setInviteBookingId] = useState<string | null>(null);
+  const [inviteEmail, setInviteEmail] = useState('');
 
   const [isLoadingSpaces, setIsLoadingSpaces] = useState(true);
   const [isLoadingSeats, setIsLoadingSeats] = useState(false);
@@ -157,6 +161,36 @@ export const BookingsTab: React.FC<{ onChanged?: () => void }> = ({ onChanged })
     }
   }, []);
 
+  const loadInvites = useCallback(async () => {
+    try {
+      setInvites(await studentService.getInvites());
+    } catch {
+      setInvites({ incoming: [], sent: [] });
+    }
+  }, []);
+
+  const handleSendInvite = async (bookingId: string) => {
+    setActionError(null);
+    setWaitlistMsg(null);
+    try {
+      await studentService.inviteBuddy(bookingId, inviteEmail.trim());
+      setInviteEmail('');
+      setInviteBookingId(null);
+      setWaitlistMsg('Study buddy invite sent!');
+      await loadInvites();
+    } catch (err: unknown) {
+      setActionError(
+        (err as { response?: { data?: { message?: string } } })?.response?.data?.message ||
+          'Could not send invite.'
+      );
+    }
+  };
+
+  const handleRespondInvite = async (inviteId: string, status: 'ACCEPTED' | 'DECLINED') => {
+    await studentService.respondInvite(inviteId, status);
+    await loadInvites();
+  };
+
   const handleJoinWaitlist = async () => {
     if (!selectedSpaceId) return;
     setActionError(null);
@@ -200,7 +234,8 @@ export const BookingsTab: React.FC<{ onChanged?: () => void }> = ({ onChanged })
     loadSpaces();
     loadFavorites();
     loadWaitlist();
-  }, [loadSpaces, loadFavorites, loadWaitlist]);
+    loadInvites();
+  }, [loadSpaces, loadFavorites, loadWaitlist, loadInvites]);
 
   useEffect(() => {
     loadSeats();
@@ -597,6 +632,31 @@ export const BookingsTab: React.FC<{ onChanged?: () => void }> = ({ onChanged })
                         </>
                       ) : (
                         <>
+                          {inviteBookingId === b.id ? (
+                            <>
+                              <input
+                                type="email"
+                                value={inviteEmail}
+                                onChange={(e) => setInviteEmail(e.target.value)}
+                                placeholder="buddy@email.com"
+                                className="rounded border border-stone-300 px-2 py-1 text-xs"
+                              />
+                              <Button size="sm" onClick={() => handleSendInvite(b.id)}>
+                                Send
+                              </Button>
+                              <Button variant="ghost" size="sm" onClick={() => setInviteBookingId(null)}>
+                                Close
+                              </Button>
+                            </>
+                          ) : (
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => setInviteBookingId(b.id)}
+                            >
+                              <Users className="h-3.5 w-3.5" /> Invite
+                            </Button>
+                          )}
                           <Button
                             variant="outline"
                             size="sm"
@@ -621,6 +681,55 @@ export const BookingsTab: React.FC<{ onChanged?: () => void }> = ({ onChanged })
           )}
         </div>
       </Card>
+
+      {invites.incoming.length > 0 && (
+        <Card>
+          <h3 className="flex items-center gap-2 font-serif text-lg font-bold text-[#17251D]">
+            <Users className="h-4 w-4 text-[#B89550]" /> Study Buddy Invites
+          </h3>
+          <div className="mt-3 space-y-2">
+            {invites.incoming.map((inv) => (
+              <div
+                key={inv.id}
+                className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-stone-200 px-4 py-2.5 text-sm"
+              >
+                <div>
+                  <span className="font-semibold text-[#17251D]">{inv.host?.fullName}</span> invited
+                  you to <span className="font-medium">{inv.booking?.space?.name || 'Study Club'}</span>{' '}
+                  {inv.booking?.startTime && (
+                    <span className="text-xs text-stone-500">
+                      · {new Date(inv.booking.startTime).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}
+                    </span>
+                  )}
+                </div>
+                <div className="flex items-center gap-2">
+                  <Badge
+                    variant={
+                      inv.status === 'ACCEPTED'
+                        ? 'success'
+                        : inv.status === 'DECLINED'
+                          ? 'danger'
+                          : 'warning'
+                    }
+                  >
+                    {inv.status}
+                  </Badge>
+                  {inv.status === 'PENDING' && (
+                    <>
+                      <Button size="sm" onClick={() => handleRespondInvite(inv.id, 'ACCEPTED')}>
+                        Accept
+                      </Button>
+                      <Button size="sm" variant="outline" onClick={() => handleRespondInvite(inv.id, 'DECLINED')}>
+                        Decline
+                      </Button>
+                    </>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        </Card>
+      )}
 
       {waitlist.length > 0 && (
         <Card>

@@ -18,7 +18,9 @@ import { Review } from '../../models/Review';
 import { Seat } from '../../models/Seat';
 import { Space } from '../../models/Space';
 import { Subscription } from '../../models/Subscription';
+import { User } from '../../models/User';
 import { AppError } from '../../utils/AppError';
+import { BookingInvite } from './bookingInvite.model';
 import { EventRsvp } from './eventRsvp.model';
 import { FavoriteSeat } from './favoriteSeat.model';
 import { LOCKER_CODES, LockerReservation } from './lockerReservation.model';
@@ -1529,4 +1531,113 @@ export const cancelLockerReservation = async (userId: string, id: string) => {
   );
   if (!resv) throw new AppError('Locker reservation not found.', 404);
   return { id: resv._id.toString(), status: resv.status };
+};
+
+export const inviteBuddyToBooking = async (userId: string, bookingId: string, email: string) => {
+  const userObjectId = new Types.ObjectId(userId);
+  const normalizedEmail = email.trim().toLowerCase();
+
+  const booking = await Booking.findOne({ _id: bookingId, user: userObjectId }).populate('space', 'name');
+  if (!booking) throw new AppError('Booking not found.', 404);
+  if (booking.status !== BOOKING_STATUS.CONFIRMED || booking.endTime <= new Date()) {
+    throw new AppError('You can only invite buddies to active upcoming bookings.', 400);
+  }
+
+  const host = await User.findById(userObjectId).select('fullName email');
+  if (host?.email === normalizedEmail) {
+    throw new AppError('You cannot invite yourself.', 400);
+  }
+
+  const invitee = await User.findOne({ email: normalizedEmail }).select('_id fullName');
+
+  const invite = await BookingInvite.findOneAndUpdate(
+    { booking: booking._id, inviteeEmail: normalizedEmail },
+    {
+      booking: booking._id,
+      host: userObjectId,
+      inviteeEmail: normalizedEmail,
+      inviteeUser: invitee?._id,
+      status: 'PENDING',
+    },
+    { upsert: true, new: true }
+  );
+
+  if (invitee) {
+    const spaceName = (booking.space as unknown as { name?: string })?.name || 'Study Club';
+    await Notification.create({
+      user: invitee._id,
+      title: 'Study Buddy Invite',
+      message: `${host?.fullName || 'A peer'} invited you to join ${spaceName} on ${booking.startTime.toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}.`,
+      type: 'INFO',
+      link: '/dashboard/student?tab=bookings',
+    });
+  }
+
+  return {
+    id: invite._id.toString(),
+    bookingId: booking._id.toString(),
+    inviteeEmail: invite.inviteeEmail,
+    status: invite.status,
+  };
+};
+
+export const getMyBookingInvites = async (userId: string) => {
+  const user = await User.findById(userId).select('email');
+  if (!user) throw new AppError('User not found.', 404);
+
+  const [incoming, sent] = await Promise.all([
+    BookingInvite.find({
+      $or: [{ inviteeUser: new Types.ObjectId(userId) }, { inviteeEmail: user.email }],
+    })
+      .sort({ createdAt: -1 })
+      .populate('host', 'fullName email')
+      .populate({
+        path: 'booking',
+        select: 'startTime endTime space seat status',
+        populate: [
+          { path: 'space', select: 'name floor' },
+          { path: 'seat', select: 'seatCode' },
+        ],
+      }),
+    BookingInvite.find({ host: new Types.ObjectId(userId) })
+      .sort({ createdAt: -1 })
+      .populate('booking', 'startTime endTime'),
+  ]);
+
+  return {
+    incoming: incoming.map((i) => ({
+      id: i._id.toString(),
+      status: i.status,
+      host: i.host,
+      booking: i.booking,
+      createdAt: i.createdAt,
+    })),
+    sent: sent.map((i) => ({
+      id: i._id.toString(),
+      inviteeEmail: i.inviteeEmail,
+      status: i.status,
+      booking: i.booking,
+      createdAt: i.createdAt,
+    })),
+  };
+};
+
+export const respondToBookingInvite = async (
+  userId: string,
+  inviteId: string,
+  status: 'ACCEPTED' | 'DECLINED'
+) => {
+  const user = await User.findById(userId).select('email');
+  if (!user) throw new AppError('User not found.', 404);
+
+  const invite = await BookingInvite.findOneAndUpdate(
+    {
+      _id: inviteId,
+      $or: [{ inviteeUser: new Types.ObjectId(userId) }, { inviteeEmail: user.email }],
+    },
+    { status, inviteeUser: new Types.ObjectId(userId) },
+    { new: true }
+  );
+  if (!invite) throw new AppError('Invite not found.', 404);
+  return { id: invite._id.toString(), status: invite.status };
 };

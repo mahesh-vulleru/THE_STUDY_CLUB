@@ -1,6 +1,7 @@
 import apiClient from '../../services/api';
 import { UserProfile } from '../../services/authService';
 import {
+  BookingInvitesResponse,
   CreateBookingPayload,
   CreateSubscriptionPayload,
   CreateSubscriptionResponse,
@@ -366,5 +367,18 @@ export const studentService = {
 
   async cancelLocker(id: string): Promise<void> {
     await apiClient.delete(`/student/lockers/${id}`);
+  },
+
+  async getInvites(): Promise<BookingInvitesResponse> {
+    const res = await apiClient.get<ApiEnvelope<BookingInvitesResponse>>('/student/invites');
+    return res.data.data;
+  },
+
+  async inviteBuddy(bookingId: string, email: string): Promise<void> {
+    await apiClient.post(`/student/bookings/${bookingId}/invite`, { email });
+  },
+
+  async respondInvite(inviteId: string, status: 'ACCEPTED' | 'DECLINED'): Promise<void> {
+    await apiClient.patch(`/student/invites/${inviteId}/respond`, { status });
   },
 };

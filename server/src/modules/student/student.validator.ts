@@ -162,3 +162,21 @@ export const lockerIdParamSchema = z.object({
     id: z.string().regex(objectIdRegex, 'Invalid locker reservation ID'),
   }),
 });
+
+export const createInviteSchema = z.object({
+  params: z.object({
+    id: z.string().regex(objectIdRegex, 'Invalid booking ID'),
+  }),
+  body: z.object({
+    email: z.string().trim().email('Valid buddy email is required'),
+  }),
+});
+
+export const respondInviteSchema = z.object({
+  params: z.object({
+    id: z.string().regex(objectIdRegex, 'Invalid invite ID'),
+  }),
+  body: z.object({
+    status: z.enum(['ACCEPTED', 'DECLINED']),
+  }),
+});
