@@ -1,8 +1,11 @@
 import { AuditLog } from '../../models/AuditLog';
 import { Booking } from '../../models/Booking';
+import { Membership } from '../../models/Membership';
 import { Seat } from '../../models/Seat';
 import { Space } from '../../models/Space';
 import { Subscription } from '../../models/Subscription';
+import { User } from '../../models/User';
+import { ROLES } from '../../constants/roles';
 import { BOOKING_STATUS, SEAT_STATUS, SUBSCRIPTION_STATUS } from '../../constants/statuses';
 
 export interface OperationsSummary {
@@ -785,5 +788,219 @@ export const getUpcomingOperationsBookings = async (
     },
     total: bookings.length,
     bookings,
+  };
+};
+
+export interface MemberBookingSummary {
+  id: string;
+  bookingReference: string;
+  workspace: string;
+  seatNumber: string | null;
+  startTime: string;
+  endTime: string;
+  status: string;
+}
+
+export interface MemberSearchItem {
+  id: string;
+  studentName: string;
+  email: string;
+  membershipId: string | null;
+  membershipPlan: string | null;
+  membershipStatus: string | null;
+  validUntil: string | null;
+  bookings: MemberBookingSummary[];
+}
+
+export interface OperationsMembersFilters {
+  q?: string;
+  page?: number;
+  limit?: number;
+}
+
+export interface OperationsMembersResult {
+  lastUpdatedAt: string;
+  query: string | null;
+  pagination: {
+    page: number;
+    limit: number;
+    total: number;
+    totalPages: number;
+    hasNextPage: boolean;
+    hasPrevPage: boolean;
+  };
+  members: MemberSearchItem[];
+}
+
+const escapeRegex = (value: string): string =>
+  value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+export const searchOperationsMembers = async (
+  filters: OperationsMembersFilters = {}
+): Promise<OperationsMembersResult> => {
+  const now = new Date();
+  const page = Math.max(1, filters.page ?? 1);
+  const limit = Math.min(50, Math.max(1, filters.limit ?? 10));
+  const rawQuery = filters.q ? filters.q.trim() : '';
+  const queryText = rawQuery.length > 0 ? rawQuery : null;
+
+  // Ensure Membership schema is registered for populate
+  void Membership;
+
+  const userFilter: Record<string, unknown> = {
+    role: ROLES.STUDENT,
+    isActive: true,
+  };
+
+  if (queryText) {
+    const escaped = escapeRegex(queryText);
+    const orClauses: Record<string, unknown>[] = [
+      { fullName: { $regex: escaped, $options: 'i' } },
+      { email: { $regex: escaped, $options: 'i' } },
+    ];
+
+    const upperQ = queryText.toUpperCase();
+    const hexPart = upperQ.startsWith('MEM-') ? upperQ.slice(4) : upperQ;
+    if (hexPart.length > 0 && /^[0-9A-F]{1,24}$/.test(hexPart)) {
+      const candidateSubs = await Subscription.find({
+        $expr: {
+          $regexMatch: {
+            input: { $toString: '$_id' },
+            regex: hexPart.length === 24 ? `^${hexPart}$` : hexPart,
+            options: 'i',
+          },
+        },
+      })
+        .select('_id user')
+        .lean();
+
+      const matchedUserIds = candidateSubs
+        .filter((sub) => {
+          const subId = sub._id.toString();
+          const formatted = formatMembershipId(subId);
+          if (upperQ.startsWith('MEM-')) {
+            return formatted.includes(upperQ);
+          }
+          return formatted.includes(upperQ) || subId.toUpperCase() === upperQ;
+        })
+        .map((sub) => sub.user);
+
+      if (matchedUserIds.length > 0) {
+        orClauses.push({ _id: { $in: matchedUserIds } });
+      }
+    }
+
+    userFilter.$or = orClauses;
+  }
+
+  const total = await User.countDocuments(userFilter);
+  const totalPages = total === 0 ? 0 : Math.ceil(total / limit);
+  const skip = (page - 1) * limit;
+
+  const users = await User.find(userFilter)
+    .sort({ fullName: 1, _id: 1 })
+    .skip(skip)
+    .limit(limit)
+    .select('_id fullName email')
+    .lean();
+
+  const userIds = users.map((u) => u._id);
+  const activeSpaces = await Space.find({ isActive: true }).select('_id').lean();
+  const activeSpaceIds = activeSpaces.map((s) => s._id);
+
+  const [subscriptions, bookings] = await Promise.all([
+    userIds.length
+      ? Subscription.find({ user: { $in: userIds } })
+          .sort({ endDate: -1, createdAt: -1 })
+          .select('_id user membership status endDate')
+          .populate('membership', 'name')
+          .lean()
+      : Promise.resolve([]),
+    userIds.length && activeSpaceIds.length
+      ? Booking.find({
+          user: { $in: userIds },
+          space: { $in: activeSpaceIds },
+        })
+          .sort({ startTime: -1, createdAt: -1 })
+          .select('_id user space seat startTime endTime status')
+          .populate('space', 'name')
+          .populate('seat', 'seatCode')
+          .lean()
+      : Promise.resolve([]),
+  ]);
+
+  const subscriptionByUser = new Map<
+    string,
+    {
+      membershipId: string;
+      membershipPlan: string | null;
+      membershipStatus: string;
+      validUntil: string;
+    }
+  >();
+
+  for (const sub of subscriptions) {
+    const uid = sub.user.toString();
+    const existing = subscriptionByUser.get(uid);
+    if (!existing || sub.status === SUBSCRIPTION_STATUS.ACTIVE) {
+      const planDoc = sub.membership as unknown as PopulatedName | undefined;
+      subscriptionByUser.set(uid, {
+        membershipId: formatMembershipId(sub._id.toString()),
+        membershipPlan: planDoc?.name || null,
+        membershipStatus: sub.status,
+        validUntil: new Date(sub.endDate).toISOString(),
+      });
+    }
+  }
+
+  const bookingsByUser = new Map<string, MemberBookingSummary[]>();
+  for (const booking of bookings) {
+    const uid = booking.user.toString();
+    const list = bookingsByUser.get(uid) || [];
+    if (list.length >= 5) continue;
+
+    const id = booking._id.toString();
+    const spaceDoc = booking.space as unknown as PopulatedName | undefined;
+    const seatDoc = booking.seat as unknown as PopulatedName | undefined;
+
+    list.push({
+      id,
+      bookingReference: formatBookingReference(id),
+      workspace: spaceDoc?.name || 'Study Space',
+      seatNumber: seatDoc?.seatCode || null,
+      startTime: new Date(booking.startTime).toISOString(),
+      endTime: new Date(booking.endTime).toISOString(),
+      status: booking.status,
+    });
+    bookingsByUser.set(uid, list);
+  }
+
+  const members: MemberSearchItem[] = users.map((user) => {
+    const uid = user._id.toString();
+    const subInfo = subscriptionByUser.get(uid);
+    return {
+      id: uid,
+      studentName: user.fullName,
+      email: user.email,
+      membershipId: subInfo?.membershipId || null,
+      membershipPlan: subInfo?.membershipPlan || null,
+      membershipStatus: subInfo?.membershipStatus || null,
+      validUntil: subInfo?.validUntil || null,
+      bookings: bookingsByUser.get(uid) || [],
+    };
+  });
+
+  return {
+    lastUpdatedAt: now.toISOString(),
+    query: queryText,
+    pagination: {
+      page,
+      limit,
+      total,
+      totalPages,
+      hasNextPage: page < totalPages,
+      hasPrevPage: page > 1 && totalPages > 0,
+    },
+    members,
   };
 };

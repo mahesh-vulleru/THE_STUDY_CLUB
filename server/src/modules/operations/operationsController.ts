@@ -6,6 +6,7 @@ import {
   getOperationsOccupancy,
   getTodayOperationsOverview,
   getUpcomingOperationsBookings,
+  searchOperationsMembers,
 } from './operationsService';
 
 export const getTodayOverview = async (
@@ -73,6 +74,28 @@ export const getBookings = async (
       res,
       200,
       'Operational bookings fetched successfully.',
+      result
+    );
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const searchMembers = async (
+  req: AuthRequest,
+  res: Response,
+  next: NextFunction
+) => {
+  try {
+    const q = req.query.q ? String(req.query.q) : undefined;
+    const page = req.query.page ? Number(req.query.page) : 1;
+    const limit = req.query.limit ? Number(req.query.limit) : 10;
+
+    const result = await searchOperationsMembers({ q, page, limit });
+    return sendSuccess(
+      res,
+      200,
+      'Student and membership search completed successfully.',
       result
     );
   } catch (err) {
