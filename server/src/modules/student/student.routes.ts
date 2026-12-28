@@ -3,6 +3,7 @@ import { ROLES } from '../../constants/roles';
 import { authenticate, authorize } from '../../middleware/authMiddleware';
 import { validate } from '../../middleware/validate';
 import * as studentController from './student.controller';
+import * as studentOrdersController from './studentOrders.controller';
 import {
   autoRenewSchema,
   bookingIdParamSchema,
@@ -102,6 +103,8 @@ router.get('/invites', studentController.getInvites);
 router.post('/bookings/:id/invite', validate(createInviteSchema), studentController.inviteBuddy);
 router.patch('/invites/:id/respond', validate(respondInviteSchema), studentController.respondInvite);
 
+router.get('/orders/my', studentOrdersController.getMyOrders);
+router.get('/orders/:id', studentOrdersController.getMyOrderById);
 router.get('/lost-found', studentController.getLostFound);
 router.post('/lost-found', validate(createLostFoundSchema), studentController.createLostFound);
 router.patch('/lost-found/:id/resolve', validate(lostFoundIdParamSchema), studentController.resolveLostFound);
