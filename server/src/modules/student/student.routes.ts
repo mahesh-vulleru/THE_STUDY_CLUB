@@ -102,6 +102,7 @@ router.post('/bookings/:id/invite', validate(createInviteSchema), studentControl
 router.patch('/invites/:id/respond', validate(respondInviteSchema), studentController.respondInvite);
 
 router.get('/orders/my', studentOrdersController.getMyOrders);
+router.post('/orders', studentOrdersController.placeStudentOrder);
 router.get('/orders/:id', studentOrdersController.getMyOrderById);
 
 export default router;

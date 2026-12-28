@@ -73,6 +73,12 @@ export const DASHBOARD_NAV_GROUPS: DashboardNavGroup[] = [
         allowedRoles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'STAFF', 'STUDENT'],
       },
       {
+        label: 'Café Menu',
+        to: '/dashboard/student/cafe',
+        icon: Coffee,
+        allowedRoles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'STAFF', 'STUDENT'],
+      },
+      {
         label: 'My Orders',
         to: '/dashboard/student/orders',
         icon: ShoppingBag,
