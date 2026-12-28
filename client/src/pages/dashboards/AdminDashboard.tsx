@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { LayoutDashboard, Users, Building2, CreditCard, ShieldCheck, Settings } from 'lucide-react';
 import { DashboardShell, NavItem } from '../../components/layout/DashboardShell';
 import { Card } from '../../components/ui/Card';
@@ -13,14 +13,46 @@ const adminNav: NavItem[] = [
   { label: 'Settings', to: '/dashboard/admin', icon: Settings },
 ];
 
-export const AdminDashboard: React.FC = () => (
-  <DashboardShell title="Admin Control Center" roleLabel="Administrator" navItems={adminNav}>
-    <div className="mb-6">
-      <h2 className="font-serif text-2xl font-bold text-[#17251D]">Overview</h2>
-      <p className="mt-1 text-sm text-stone-600">
-        Monitor platform operations, user roles, revenue, and system audit activity.
-      </p>
-    </div>
+type DateRange = 'Today' | 'Last 7 Days' | 'Last 30 Days';
+const dateRanges: DateRange[] = ['Today', 'Last 7 Days', 'Last 30 Days'];
+
+export const AdminDashboard: React.FC = () => {
+  const [selectedRange, setSelectedRange] = useState<DateRange>('Last 7 Days');
+
+  return (
+    <DashboardShell title="Admin Control Center" roleLabel="Administrator" navItems={adminNav}>
+      <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h2 className="font-serif text-2xl font-bold text-[#17251D]">Overview</h2>
+          <p className="mt-1 text-sm text-stone-600">
+            Monitor platform operations, user roles, revenue, and system audit activity.
+          </p>
+        </div>
+        <div
+          className="inline-flex rounded-lg border border-stone-200 bg-white p-1"
+          role="group"
+          aria-label="Date range"
+        >
+          {dateRanges.map((range) => {
+            const isSelected = selectedRange === range;
+            return (
+              <button
+                key={range}
+                type="button"
+                onClick={() => setSelectedRange(range)}
+                aria-pressed={isSelected}
+                className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+                  isSelected
+                    ? 'bg-[#17251D] text-white'
+                    : 'text-stone-600 hover:bg-stone-100 hover:text-[#17251D]'
+                }`}
+              >
+                {range}
+              </button>
+            );
+          })}
+        </div>
+      </div>
     <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
       <Card>
         <Badge variant="forest">Foundation Shell</Badge>
@@ -43,6 +75,7 @@ export const AdminDashboard: React.FC = () => (
           Connects to AuditLog model for security &amp; compliance tracking.
         </p>
       </Card>
-    </div>
-  </DashboardShell>
-);
+      </div>
+    </DashboardShell>
+  );
+};
