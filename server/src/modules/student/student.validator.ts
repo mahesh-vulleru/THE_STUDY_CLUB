@@ -135,3 +135,17 @@ export const updatePreferencesSchema = z.object({
       message: 'At least one preference must be provided',
     }),
 });
+
+export const updateGoalsSchema = z.object({
+  body: z.object({
+    dailyTargetHours: z.number().min(0.5).max(16).optional(),
+    weeklyTargetHours: z.number().min(1).max(100).optional(),
+  }),
+});
+
+export const logPomodoroSchema = z.object({
+  body: z.object({
+    label: z.string().trim().max(100).optional(),
+    durationMinutes: z.number().int().min(5).max(120),
+  }),
+});

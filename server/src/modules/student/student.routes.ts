@@ -12,6 +12,7 @@ import {
   createTicketSchema,
   createWaitlistSchema,
   eventIdParamSchema,
+  logPomodoroSchema,
   notificationIdParamSchema,
   paymentIdParamSchema,
   rescheduleBookingSchema,
@@ -19,6 +20,7 @@ import {
   seatAvailabilitySchema,
   seatIdParamSchema,
   ticketIdParamSchema,
+  updateGoalsSchema,
   updatePreferencesSchema,
   waitlistIdParamSchema,
 } from './student.validator';
@@ -81,5 +83,9 @@ router.get('/preferences', studentController.getPreferences);
 router.patch('/preferences', validate(updatePreferencesSchema), studentController.updatePreferences);
 
 router.get('/referral', studentController.getReferral);
+
+router.get('/goals', studentController.getGoals);
+router.patch('/goals', validate(updateGoalsSchema), studentController.updateGoals);
+router.post('/pomodoro', validate(logPomodoroSchema), studentController.logPomodoro);
 
 export default router;

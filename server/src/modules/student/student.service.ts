@@ -22,6 +22,7 @@ import { AppError } from '../../utils/AppError';
 import { EventRsvp } from './eventRsvp.model';
 import { FavoriteSeat } from './favoriteSeat.model';
 import { PromoCode } from './promoCode.model';
+import { PomodoroSession, StudyGoal } from './studyGoal.model';
 import { StudentPreference } from './studentPreference.model';
 import { SupportTicket } from './supportTicket.model';
 import { WaitlistEntry } from './waitlist.model';
@@ -1382,4 +1383,79 @@ export const exportStudentPaymentsCsv = async (userId: string) => {
   });
 
   return [header, ...rows].join('\n');
+};
+
+export const getStudyGoalsProgress = async (userId: string) => {
+  const userObjectId = new Types.ObjectId(userId);
+  const now = new Date();
+  const startOfDay = new Date(now);
+  startOfDay.setHours(0, 0, 0, 0);
+  const startOfWeek = new Date(startOfDay);
+  startOfWeek.setDate(startOfWeek.getDate() - 6);
+
+  const [goal, pomodoros, bookings] = await Promise.all([
+    StudyGoal.findOne({ user: userObjectId }),
+    PomodoroSession.find({ user: userObjectId, completedAt: { $gte: startOfWeek } }).sort({
+      completedAt: -1,
+    }),
+    Booking.find({
+      user: userObjectId,
+      status: { $in: [BOOKING_STATUS.COMPLETED, BOOKING_STATUS.CHECKED_IN] },
+      startTime: { $gte: startOfWeek },
+    }),
+  ]);
+
+  let todayMinutes = 0;
+  let weekMinutes = 0;
+  for (const p of pomodoros) {
+    weekMinutes += p.durationMinutes;
+    if (p.completedAt >= startOfDay) todayMinutes += p.durationMinutes;
+  }
+  for (const b of bookings) {
+    const mins = Math.max(0, (b.endTime.getTime() - b.startTime.getTime()) / 60000);
+    weekMinutes += mins;
+    if (b.startTime >= startOfDay) todayMinutes += mins;
+  }
+
+  return {
+    dailyTargetHours: goal?.dailyTargetHours ?? 4,
+    weeklyTargetHours: goal?.weeklyTargetHours ?? 20,
+    todayHours: Math.round((todayMinutes / 60) * 10) / 10,
+    weekHours: Math.round((weekMinutes / 60) * 10) / 10,
+    recentSessions: pomodoros.slice(0, 10).map((p) => ({
+      id: p._id.toString(),
+      label: p.label,
+      durationMinutes: p.durationMinutes,
+      completedAt: p.completedAt,
+    })),
+  };
+};
+
+export const updateStudyGoals = async (
+  userId: string,
+  input: { dailyTargetHours?: number; weeklyTargetHours?: number }
+) => {
+  const updates: Record<string, number> = {};
+  if (input.dailyTargetHours !== undefined) updates.dailyTargetHours = input.dailyTargetHours;
+  if (input.weeklyTargetHours !== undefined) updates.weeklyTargetHours = input.weeklyTargetHours;
+
+  await StudyGoal.findOneAndUpdate(
+    { user: new Types.ObjectId(userId) },
+    { $set: updates },
+    { upsert: true, new: true }
+  );
+  return getStudyGoalsProgress(userId);
+};
+
+export const logPomodoroSession = async (
+  userId: string,
+  input: { label?: string; durationMinutes: number }
+) => {
+  await PomodoroSession.create({
+    user: new Types.ObjectId(userId),
+    label: input.label?.trim() || 'Focus Session',
+    durationMinutes: input.durationMinutes,
+    completedAt: new Date(),
+  });
+  return getStudyGoalsProgress(userId);
 };

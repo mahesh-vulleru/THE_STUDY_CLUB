@@ -336,3 +336,16 @@ export interface StudentPreferences {
   announcements: boolean;
   emailDigest: boolean;
 }
+
+export interface StudyGoalsProgress {
+  dailyTargetHours: number;
+  weeklyTargetHours: number;
+  todayHours: number;
+  weekHours: number;
+  recentSessions: Array<{
+    id: string;
+    label: string;
+    durationMinutes: number;
+    completedAt: string;
+  }>;
+}
