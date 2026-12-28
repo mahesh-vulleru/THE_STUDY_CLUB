@@ -3,12 +3,14 @@ import authRoutes from './authRoutes';
 import healthRoutes from './healthRoutes';
 import publicRoutes from './publicRoutes';
 import userRoutes from './userRoutes';
+import studentRoutes from '../modules/student/student.routes';
 
 const router = Router();
 
 router.use('/', healthRoutes);
 router.use('/auth', authRoutes);
 router.use('/users', userRoutes);
+router.use('/student', studentRoutes);
 router.use('/', publicRoutes);
 
 export default router;

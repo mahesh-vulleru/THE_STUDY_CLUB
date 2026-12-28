@@ -1,51 +1,75 @@
-import React from 'react';
-import { LayoutDashboard, Armchair, CreditCard, Calendar, User } from 'lucide-react';
+import React, { useCallback, useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { LayoutDashboard, User } from 'lucide-react';
 import { DashboardShell, NavItem } from '../../components/layout/DashboardShell';
-import { Card } from '../../components/ui/Card';
-import { Badge } from '../../components/ui/Badge';
 import { useAuth } from '../../context/AuthContext';
+import { studentService } from '../../modules/student/studentService';
+import { StudentOverview } from '../../modules/student/types';
+import { OverviewTab } from '../../modules/student/components/OverviewTab';
+import { ProfileTab } from '../../modules/student/components/ProfileTab';
 
 const studentNav: NavItem[] = [
-  { label: 'My Focus Home', to: '/dashboard/student', icon: LayoutDashboard },
-  { label: 'Book a Seat', to: '/dashboard/student', icon: Armchair },
-  { label: 'My Membership', to: '/dashboard/student', icon: CreditCard },
-  { label: 'Events', to: '/dashboard/student', icon: Calendar },
-  { label: 'Profile', to: '/dashboard/student', icon: User },
+  { label: 'Overview', to: '/dashboard/student?tab=overview', icon: LayoutDashboard },
+  { label: 'Profile', to: '/dashboard/student?tab=profile', icon: User },
 ];
 
 export const StudentDashboard: React.FC = () => {
   const { user } = useAuth();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const activeTab = searchParams.get('tab') === 'profile' ? 'profile' : 'overview';
+
+  const [overview, setOverview] = useState<StudentOverview | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const loadOverview = useCallback(async () => {
+    setIsLoading(true);
+    setError(null);
+    try {
+      const data = await studentService.getOverview();
+      setOverview(data);
+    } catch (err: unknown) {
+      const message =
+        (err as { response?: { data?: { message?: string } } })?.response?.data?.message ||
+        'Could not load student overview.';
+      setError(message);
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadOverview();
+  }, [loadOverview]);
+
+  const handleNavigateTab = (tab: string) => {
+    setSearchParams({ tab });
+  };
+
   return (
     <DashboardShell title="Student Workspace" roleLabel="Student Member" navItems={studentNav}>
       <div className="mb-6">
         <h2 className="font-serif text-2xl font-bold text-[#17251D]">
           Welcome, {user?.fullName}
         </h2>
-        <p className="text-sm text-stone-600">Your Space. Your Focus. Your Future.</p>
+        <p className="text-sm text-stone-600">
+          {activeTab === 'profile'
+            ? 'Manage your personal details and account status.'
+            : 'Your Space. Your Focus. Your Future.'}
+        </p>
       </div>
-      <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
-        <Card>
-          <Badge variant="forest">Foundation Shell</Badge>
-          <h3 className="mt-3 font-serif text-xl font-bold text-[#17251D]">Seat Reservations</h3>
-          <p className="mt-1 text-sm text-stone-600">
-            Ready for booking module integration on <code className="text-xs">feat/booking</code>.
-          </p>
-        </Card>
-        <Card>
-          <Badge variant="gold">Membership</Badge>
-          <h3 className="mt-3 font-serif text-xl font-bold text-[#17251D]">Active Plan</h3>
-          <p className="mt-1 text-sm text-stone-600">
-            Ready for subscription status &amp; renewal workflows.
-          </p>
-        </Card>
-        <Card>
-          <Badge variant="neutral">Community</Badge>
-          <h3 className="mt-3 font-serif text-xl font-bold text-[#17251D]">Upcoming Workshops</h3>
-          <p className="mt-1 text-sm text-stone-600">
-            RSVP and event attendance tracking placeholder.
-          </p>
-        </Card>
-      </div>
+
+      {activeTab === 'profile' ? (
+        <ProfileTab overview={overview} />
+      ) : (
+        <OverviewTab
+          data={overview}
+          isLoading={isLoading}
+          error={error}
+          onRetry={loadOverview}
+          onNavigateTab={handleNavigateTab}
+        />
+      )}
     </DashboardShell>
   );
 };
