@@ -400,3 +400,37 @@ export const closeTicket = async (req: AuthRequest, res: Response, next: NextFun
     next(err);
   }
 };
+
+export const toggleAutoRenew = async (req: AuthRequest, res: Response, next: NextFunction) => {
+  try {
+    if (!req.user?.id) return next(new AppError('Authentication required.', 401));
+    const subscription = await studentService.toggleSubscriptionAutoRenew(
+      req.user.id,
+      req.params.id,
+      Boolean(req.body.autoRenew)
+    );
+    return sendSuccess(res, 200, 'Auto-renew preference updated.', { subscription });
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const getPreferences = async (req: AuthRequest, res: Response, next: NextFunction) => {
+  try {
+    if (!req.user?.id) return next(new AppError('Authentication required.', 401));
+    const preferences = await studentService.getStudentPreferences(req.user.id);
+    return sendSuccess(res, 200, 'Preferences fetched successfully.', { preferences });
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const updatePreferences = async (req: AuthRequest, res: Response, next: NextFunction) => {
+  try {
+    if (!req.user?.id) return next(new AppError('Authentication required.', 401));
+    const preferences = await studentService.updateStudentPreferences(req.user.id, req.body);
+    return sendSuccess(res, 200, 'Preferences saved successfully.', { preferences });
+  } catch (err) {
+    next(err);
+  }
+};

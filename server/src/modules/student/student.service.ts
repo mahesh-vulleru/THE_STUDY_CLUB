@@ -21,6 +21,7 @@ import { Subscription } from '../../models/Subscription';
 import { AppError } from '../../utils/AppError';
 import { EventRsvp } from './eventRsvp.model';
 import { FavoriteSeat } from './favoriteSeat.model';
+import { StudentPreference } from './studentPreference.model';
 import { SupportTicket } from './supportTicket.model';
 import { WaitlistEntry } from './waitlist.model';
 
@@ -1249,4 +1250,57 @@ export const closeSupportTicket = async (userId: string, ticketId: string) => {
   );
   if (!ticket) throw new AppError('Support ticket not found.', 404);
   return { id: ticket._id.toString(), status: ticket.status };
+};
+
+export const toggleSubscriptionAutoRenew = async (
+  userId: string,
+  subscriptionId: string,
+  autoRenew: boolean
+) => {
+  const sub = await Subscription.findOneAndUpdate(
+    { _id: subscriptionId, user: new Types.ObjectId(userId) },
+    { autoRenew },
+    { new: true }
+  );
+  if (!sub) throw new AppError('Subscription not found.', 404);
+  return { id: sub._id.toString(), autoRenew: sub.autoRenew };
+};
+
+export const getStudentPreferences = async (userId: string) => {
+  const pref = await StudentPreference.findOne({ user: new Types.ObjectId(userId) });
+  return {
+    bookingReminders: pref?.bookingReminders ?? true,
+    expiryAlerts: pref?.expiryAlerts ?? true,
+    announcements: pref?.announcements ?? true,
+    emailDigest: pref?.emailDigest ?? false,
+  };
+};
+
+export const updateStudentPreferences = async (
+  userId: string,
+  input: {
+    bookingReminders?: boolean;
+    expiryAlerts?: boolean;
+    announcements?: boolean;
+    emailDigest?: boolean;
+  }
+) => {
+  const updates: Record<string, boolean> = {};
+  if (input.bookingReminders !== undefined) updates.bookingReminders = input.bookingReminders;
+  if (input.expiryAlerts !== undefined) updates.expiryAlerts = input.expiryAlerts;
+  if (input.announcements !== undefined) updates.announcements = input.announcements;
+  if (input.emailDigest !== undefined) updates.emailDigest = input.emailDigest;
+
+  const pref = await StudentPreference.findOneAndUpdate(
+    { user: new Types.ObjectId(userId) },
+    { $set: updates },
+    { upsert: true, new: true }
+  );
+
+  return {
+    bookingReminders: pref.bookingReminders,
+    expiryAlerts: pref.expiryAlerts,
+    announcements: pref.announcements,
+    emailDigest: pref.emailDigest,
+  };
 };

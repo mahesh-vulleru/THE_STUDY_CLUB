@@ -99,6 +99,14 @@ export const MembershipTab: React.FC<{ onChanged?: () => void }> = ({ onChanged 
     }
   };
 
+  const handleToggleAutoRenew = async () => {
+    const current = membershipData?.currentSubscription;
+    if (!current) return;
+    await studentService.toggleAutoRenew(current.id, !current.autoRenew);
+    await loadData();
+    onChanged?.();
+  };
+
   if (isLoading) {
     return (
       <div className="space-y-6">
@@ -156,8 +164,13 @@ export const MembershipTab: React.FC<{ onChanged?: () => void }> = ({ onChanged 
               </>
             )}
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Badge variant={statusVariant(current?.status)}>{current?.status || 'NONE'}</Badge>
+            {current && (
+              <Button variant="outline" size="sm" onClick={handleToggleAutoRenew}>
+                Auto-Renew: {current.autoRenew ? 'ON' : 'OFF'}
+              </Button>
+            )}
             <Button variant="ghost" size="sm" onClick={loadData}>
               <RefreshCw className="h-3.5 w-3.5" /> Refresh
             </Button>

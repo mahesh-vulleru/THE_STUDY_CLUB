@@ -4,6 +4,7 @@ import { authenticate, authorize } from '../../middleware/authMiddleware';
 import { validate } from '../../middleware/validate';
 import * as studentController from './student.controller';
 import {
+  autoRenewSchema,
   bookingIdParamSchema,
   createBookingSchema,
   createReviewSchema,
@@ -18,6 +19,7 @@ import {
   seatAvailabilitySchema,
   seatIdParamSchema,
   ticketIdParamSchema,
+  updatePreferencesSchema,
   waitlistIdParamSchema,
 } from './student.validator';
 
@@ -72,5 +74,9 @@ router.delete('/reviews/:id', validate(reviewIdParamSchema), studentController.d
 router.get('/tickets', studentController.getTickets);
 router.post('/tickets', validate(createTicketSchema), studentController.createTicket);
 router.patch('/tickets/:id/close', validate(ticketIdParamSchema), studentController.closeTicket);
+
+router.patch('/subscriptions/:id/auto-renew', validate(autoRenewSchema), studentController.toggleAutoRenew);
+router.get('/preferences', studentController.getPreferences);
+router.patch('/preferences', validate(updatePreferencesSchema), studentController.updatePreferences);
 
 export default router;
