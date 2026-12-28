@@ -3,6 +3,7 @@ import { AuthRequest } from '../../middleware/authMiddleware';
 import { sendSuccess } from '../../utils/apiResponse';
 import {
   ArrivalFilter,
+  getOperationsOccupancy,
   getTodayOperationsOverview,
   getUpcomingOperationsBookings,
 } from './operationsService';
@@ -23,6 +24,24 @@ export const getTodayOverview = async (
       200,
       "Today's operations overview fetched successfully.",
       overview
+    );
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const getOccupancy = async (
+  _req: AuthRequest,
+  res: Response,
+  next: NextFunction
+) => {
+  try {
+    const occupancy = await getOperationsOccupancy();
+    return sendSuccess(
+      res,
+      200,
+      'Occupancy summary fetched successfully.',
+      occupancy
     );
   } catch (err) {
     next(err);

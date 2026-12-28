@@ -25,5 +25,6 @@ router.get(
   validate(operationsBookingsQuerySchema),
   operationsController.getBookings
 );
+router.get('/occupancy', operationsController.getOccupancy);
 
 export default router;
