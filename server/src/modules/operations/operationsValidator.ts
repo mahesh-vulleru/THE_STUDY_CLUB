@@ -86,3 +86,12 @@ export const operationsMemberParamsSchema = z.object({
       .regex(/^[a-fA-F0-9]{24}$/, 'memberId must be a valid student ID'),
   }),
 });
+
+export const operationsBookingParamsSchema = z.object({
+  params: z.object({
+    bookingId: z
+      .string()
+      .trim()
+      .regex(/^[a-fA-F0-9]{24}$/, 'bookingId must be a valid booking ID'),
+  }),
+});

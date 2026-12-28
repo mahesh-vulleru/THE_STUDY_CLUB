@@ -252,3 +252,41 @@ export const verifyOperationsMember = async (
   );
   return response.data.data;
 };
+
+export interface BookingVerificationResult {
+  bookingId: string;
+  bookingReference: string;
+  studentName: string;
+  workspace: string;
+  seatNumber: string | null;
+  startTime: string;
+  endTime: string;
+  bookingStatus: string;
+  eligible: boolean;
+  reasons: string[];
+  reason: string | null;
+  checks: {
+    bookingStatusValid: boolean;
+    withinArrivalWindow: boolean;
+    membershipEligible: boolean;
+    workspaceAvailable: boolean;
+    seatAvailable: boolean;
+  };
+  membership: {
+    membershipId: string | null;
+    membershipPlan: string | null;
+    currentStatus: string;
+    eligible: boolean;
+    reason: string | null;
+  };
+  verifiedAt: string;
+}
+
+export const verifyOperationsBooking = async (
+  bookingId: string
+): Promise<BookingVerificationResult> => {
+  const response = await apiClient.get<ApiEnvelope<BookingVerificationResult>>(
+    `/operations/bookings/${encodeURIComponent(bookingId)}/verify`
+  );
+  return response.data.data;
+};
