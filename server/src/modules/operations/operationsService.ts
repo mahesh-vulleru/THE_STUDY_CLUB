@@ -38,6 +38,36 @@ export interface UpcomingBookingItem {
   status: string;
 }
 
+export interface OperationalBookingItem {
+  id: string;
+  bookingReference: string;
+  studentName: string;
+  seatNumber: string | null;
+  workspace: string;
+  workspaceFloor: string;
+  startTime: string;
+  endTime: string;
+  status: string;
+}
+
+export interface OperationsBookingsFilters {
+  date?: string;
+  status?: string;
+  upcoming?: 'true' | 'false';
+}
+
+export interface OperationsBookingsResult {
+  date: string;
+  lastUpdatedAt: string;
+  filters: {
+    date: string;
+    statuses: string[];
+    upcomingOnly: boolean;
+  };
+  total: number;
+  bookings: OperationalBookingItem[];
+}
+
 export interface TodayOperationsOverview {
   date: string;
   lastUpdatedAt: string;
@@ -49,8 +79,28 @@ export interface TodayOperationsOverview {
 interface PopulatedName {
   fullName?: string;
   name?: string;
+  floor?: string;
   seatCode?: string;
 }
+
+const parseDateInput = (dateStr?: string): Date => {
+  if (!dateStr) return new Date();
+  const ymdMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateStr.trim());
+  if (ymdMatch) {
+    const [, year, month, day] = ymdMatch;
+    return new Date(Number(year), Number(month) - 1, Number(day));
+  }
+  return new Date(dateStr);
+};
+
+const formatYmdLocal = (date: Date): string => {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+};
+
+const formatBookingReference = (id: string): string => `BK-${id.slice(-6).toUpperCase()}`;
 
 export const getTodayOperationsOverview = async (
   referenceDate?: Date
@@ -230,5 +280,91 @@ export const getTodayOperationsOverview = async (
     },
     spaces: spaceOverviews,
     upcomingSchedule,
+  };
+};
+
+export const getUpcomingOperationsBookings = async (
+  filters: OperationsBookingsFilters = {},
+  referenceDate?: Date
+): Promise<OperationsBookingsResult> => {
+  const now = referenceDate ? new Date(referenceDate) : new Date();
+  const targetDate = parseDateInput(filters.date);
+
+  const dayStart = new Date(targetDate);
+  dayStart.setHours(0, 0, 0, 0);
+
+  const nextDayStart = new Date(dayStart);
+  nextDayStart.setDate(nextDayStart.getDate() + 1);
+
+  const upcomingOnly = filters.upcoming !== 'false';
+  const effectiveStatuses = filters.status
+    ? filters.status.trim().toUpperCase() === 'ALL'
+      ? Object.values(BOOKING_STATUS)
+      : filters.status
+          .split(',')
+          .map((s) => s.trim().toUpperCase())
+          .filter(Boolean)
+    : [BOOKING_STATUS.CONFIRMED];
+
+  if (upcomingOnly && nextDayStart.getTime() <= now.getTime()) {
+    return {
+      date: dayStart.toISOString(),
+      lastUpdatedAt: now.toISOString(),
+      filters: {
+        date: formatYmdLocal(dayStart),
+        statuses: effectiveStatuses,
+        upcomingOnly,
+      },
+      total: 0,
+      bookings: [],
+    };
+  }
+
+  const startTimeFilter = upcomingOnly
+    ? dayStart.getTime() > now.getTime()
+      ? { $gte: dayStart, $lt: nextDayStart }
+      : { $gt: now, $lt: nextDayStart }
+    : { $gte: dayStart, $lt: nextDayStart };
+
+  const docs = await Booking.find({
+    startTime: startTimeFilter,
+    status: { $in: effectiveStatuses },
+  })
+    .sort({ startTime: 1, createdAt: 1 })
+    .select('_id user space seat startTime endTime status')
+    .populate('user', 'fullName')
+    .populate('space', 'name floor')
+    .populate('seat', 'seatCode')
+    .lean();
+
+  const bookings: OperationalBookingItem[] = docs.map((booking) => {
+    const id = booking._id.toString();
+    const userDoc = booking.user as unknown as PopulatedName | undefined;
+    const spaceDoc = booking.space as unknown as PopulatedName | undefined;
+    const seatDoc = booking.seat as unknown as PopulatedName | undefined;
+
+    return {
+      id,
+      bookingReference: formatBookingReference(id),
+      studentName: userDoc?.fullName || 'Student',
+      seatNumber: seatDoc?.seatCode || null,
+      workspace: spaceDoc?.name || 'Study Space',
+      workspaceFloor: spaceDoc?.floor || '',
+      startTime: new Date(booking.startTime).toISOString(),
+      endTime: new Date(booking.endTime).toISOString(),
+      status: booking.status,
+    };
+  });
+
+  return {
+    date: dayStart.toISOString(),
+    lastUpdatedAt: now.toISOString(),
+    filters: {
+      date: formatYmdLocal(dayStart),
+      statuses: effectiveStatuses,
+      upcomingOnly,
+    },
+    total: bookings.length,
+    bookings,
   };
 };

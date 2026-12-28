@@ -1,0 +1,176 @@
+import React from 'react';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { render, screen, waitFor, fireEvent, cleanup } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { UpcomingBookingsTable } from './UpcomingBookingsTable';
+import * as operationsApi from './operationsApi';
+
+vi.mock('./operationsApi', () => ({
+  fetchTodayOperations: vi.fn(),
+  fetchUpcomingBookings: vi.fn(),
+}));
+
+const renderWithQueryClient = (ui: React.ReactElement) => {
+  const queryClient = new QueryClient({
+    defaultOptions: {
+      queries: {
+        retry: false,
+      },
+    },
+  });
+
+  return render(
+    <QueryClientProvider client={queryClient}>{ui}</QueryClientProvider>
+  );
+};
+
+const sampleBookingsPayload: operationsApi.OperationsBookingsData = {
+  date: '2026-12-28T00:00:00.000Z',
+  lastUpdatedAt: '2026-12-28T05:30:00.000Z',
+  filters: {
+    date: '2026-12-28',
+    statuses: ['CONFIRMED'],
+    upcomingOnly: true,
+  },
+  total: 2,
+  bookings: [
+    {
+      id: 'booking-1',
+      bookingReference: 'BK-100001',
+      studentName: 'Ananya Rao',
+      seatNumber: 'B12',
+      workspace: 'Silent Reading Hall',
+      workspaceFloor: '1st Floor',
+      startTime: '2026-12-28T06:30:00.000Z',
+      endTime: '2026-12-28T08:30:00.000Z',
+      status: 'CONFIRMED',
+    },
+    {
+      id: 'booking-2',
+      bookingReference: 'BK-100002',
+      studentName: 'Kabir Singh',
+      seatNumber: null,
+      workspace: 'Open Coworking Commons',
+      workspaceFloor: 'Ground Floor',
+      startTime: '2026-12-28T09:00:00.000Z',
+      endTime: '2026-12-28T11:00:00.000Z',
+      status: 'CONFIRMED',
+    },
+  ],
+};
+
+describe('UpcomingBookingsTable', () => {
+  beforeEach(() => {
+    cleanup();
+    vi.resetAllMocks();
+  });
+
+  it('renders loading skeletons while fetching upcoming bookings', () => {
+    vi.mocked(operationsApi.fetchUpcomingBookings).mockImplementation(
+      () => new Promise(() => {})
+    );
+
+    renderWithQueryClient(<UpcomingBookingsTable />);
+
+    expect(
+      screen.getByRole('status', { name: /loading upcoming bookings/i })
+    ).toBeTruthy();
+  });
+
+  it('renders the upcoming bookings table with required columns and rows', async () => {
+    vi.mocked(operationsApi.fetchUpcomingBookings).mockResolvedValueOnce(sampleBookingsPayload);
+
+    renderWithQueryClient(<UpcomingBookingsTable />);
+
+    await waitFor(() => {
+      expect(screen.getByText('BK-100001')).toBeTruthy();
+    });
+
+    expect(screen.getByText('Booking Ref')).toBeTruthy();
+    expect(screen.getByText('Student Name')).toBeTruthy();
+    expect(screen.getByText('Seat Number')).toBeTruthy();
+    expect(screen.getByText('Workspace')).toBeTruthy();
+    expect(screen.getByText('Start Time')).toBeTruthy();
+    expect(screen.getByText('End Time')).toBeTruthy();
+    expect(screen.getByText('Status')).toBeTruthy();
+
+    expect(screen.getByText('Ananya Rao')).toBeTruthy();
+    expect(screen.getByText('B12')).toBeTruthy();
+    expect(screen.getByText('Silent Reading Hall')).toBeTruthy();
+    expect(screen.getByText('Kabir Singh')).toBeTruthy();
+    expect(screen.getByText('Unassigned')).toBeTruthy();
+    expect(screen.getByText('Open Coworking Commons')).toBeTruthy();
+    expect(screen.getAllByText('CONFIRMED')).toHaveLength(2);
+  });
+
+  it('renders an empty state when no eligible upcoming bookings exist', async () => {
+    vi.mocked(operationsApi.fetchUpcomingBookings).mockResolvedValueOnce({
+      ...sampleBookingsPayload,
+      total: 0,
+      bookings: [],
+    });
+
+    renderWithQueryClient(<UpcomingBookingsTable />);
+
+    await waitFor(() => {
+      expect(screen.getByText('No upcoming bookings for today')).toBeTruthy();
+    });
+  });
+
+  it('renders error state and retries when Try Again is clicked', async () => {
+    vi.mocked(operationsApi.fetchUpcomingBookings)
+      .mockRejectedValueOnce(new Error('Bookings service unavailable'))
+      .mockResolvedValueOnce(sampleBookingsPayload);
+
+    renderWithQueryClient(<UpcomingBookingsTable />);
+
+    await waitFor(() => {
+      expect(screen.getByText('Bookings service unavailable')).toBeTruthy();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /try again/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText('BK-100001')).toBeTruthy();
+    });
+    expect(operationsApi.fetchUpcomingBookings).toHaveBeenCalledTimes(2);
+  });
+
+  it('refreshes upcoming bookings when Refresh is clicked', async () => {
+    const refreshedPayload: operationsApi.OperationsBookingsData = {
+      ...sampleBookingsPayload,
+      total: 1,
+      bookings: [
+        {
+          id: 'booking-3',
+          bookingReference: 'BK-999999',
+          studentName: 'Meera Nair',
+          seatNumber: 'C04',
+          workspace: 'Innovation Lab',
+          workspaceFloor: '2nd Floor',
+          startTime: '2026-12-28T10:00:00.000Z',
+          endTime: '2026-12-28T12:00:00.000Z',
+          status: 'CONFIRMED',
+        },
+      ],
+    };
+
+    vi.mocked(operationsApi.fetchUpcomingBookings)
+      .mockResolvedValueOnce(sampleBookingsPayload)
+      .mockResolvedValueOnce(refreshedPayload);
+
+    renderWithQueryClient(<UpcomingBookingsTable />);
+
+    await waitFor(() => {
+      expect(screen.getByText('BK-100001')).toBeTruthy();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /refresh/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText('BK-999999')).toBeTruthy();
+    });
+    expect(screen.getByText('Meera Nair')).toBeTruthy();
+    expect(operationsApi.fetchUpcomingBookings).toHaveBeenCalledTimes(2);
+  });
+});
