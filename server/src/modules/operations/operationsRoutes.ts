@@ -4,6 +4,7 @@ import { authenticate, authorize } from '../../middleware/authMiddleware';
 import { validate } from '../../middleware/validate';
 import * as operationsController from './operationsController';
 import {
+  operationsBookingParamsSchema,
   operationsBookingsQuerySchema,
   operationsMemberParamsSchema,
   operationsMembersQuerySchema,
@@ -26,6 +27,11 @@ router.get(
   '/bookings',
   validate(operationsBookingsQuerySchema),
   operationsController.getBookings
+);
+router.get(
+  '/bookings/:bookingId/verify',
+  validate(operationsBookingParamsSchema),
+  operationsController.verifyBooking
 );
 router.get(
   '/members',

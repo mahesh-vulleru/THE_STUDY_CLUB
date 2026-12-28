@@ -9,6 +9,7 @@ vi.mock('./operationsApi', () => ({
   fetchTodayOperations: vi.fn(),
   fetchUpcomingBookings: vi.fn(),
   fetchOperationsOccupancy: vi.fn(),
+  verifyOperationsBooking: vi.fn(),
 }));
 
 const renderWithQueryClient = (ui: React.ReactElement) => {
@@ -151,5 +152,123 @@ describe('BookingReferenceSearch', () => {
       expect(screen.getByText('Aarav Mehta')).toBeTruthy();
     });
     expect(operationsApi.fetchUpcomingBookings).toHaveBeenCalledTimes(2);
+  });
+
+  it('verifies eligible booking without rendering check-in actions', async () => {
+    vi.mocked(operationsApi.fetchUpcomingBookings).mockResolvedValueOnce(sampleSearchResult);
+    vi.mocked(operationsApi.verifyOperationsBooking).mockResolvedValueOnce({
+      bookingId: 'booking-1',
+      bookingReference: 'BK-1A2B3C',
+      studentName: 'Aarav Mehta',
+      workspace: 'Silent Reading Hall',
+      seatNumber: 'A04',
+      startTime: '2026-12-28T07:00:00.000Z',
+      endTime: '2026-12-28T09:00:00.000Z',
+      bookingStatus: 'CONFIRMED',
+      eligible: true,
+      reasons: [],
+      reason: null,
+      checks: {
+        bookingStatusValid: true,
+        withinArrivalWindow: true,
+        membershipEligible: true,
+        workspaceAvailable: true,
+        seatAvailable: true,
+      },
+      membership: {
+        membershipId: 'MEM-100001',
+        membershipPlan: 'Scholar Monthly',
+        currentStatus: 'ACTIVE',
+        eligible: true,
+        reason: null,
+      },
+      verifiedAt: '2026-12-28T06:00:00.000Z',
+    });
+
+    renderWithQueryClient(<BookingReferenceSearch />);
+
+    fireEvent.change(screen.getByLabelText(/booking reference/i), {
+      target: { value: 'BK-1A2B3C' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /^search$/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText('Aarav Mehta')).toBeTruthy();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /verify booking/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText('Eligible')).toBeTruthy();
+    });
+
+    expect(operationsApi.verifyOperationsBooking).toHaveBeenCalledWith('booking-1');
+    expect(screen.getByText(/Plan: Scholar Monthly/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /check.?in/i })).toBeNull();
+  });
+
+  it('displays Ineligible status, clear reasons, and handles verification error retry', async () => {
+    vi.mocked(operationsApi.fetchUpcomingBookings).mockResolvedValueOnce(sampleSearchResult);
+    vi.mocked(operationsApi.verifyOperationsBooking)
+      .mockRejectedValueOnce(new Error('Verification endpoint unavailable'))
+      .mockResolvedValueOnce({
+        bookingId: 'booking-1',
+        bookingReference: 'BK-1A2B3C',
+        studentName: 'Aarav Mehta',
+        workspace: 'Silent Reading Hall',
+        seatNumber: 'A04',
+        startTime: '2026-12-28T07:00:00.000Z',
+        endTime: '2026-12-28T09:00:00.000Z',
+        bookingStatus: 'CANCELLED',
+        eligible: false,
+        reasons: [
+          'Booking has been cancelled.',
+          'Assigned seat is currently blocked for maintenance.',
+        ],
+        reason: 'Booking has been cancelled.',
+        checks: {
+          bookingStatusValid: false,
+          withinArrivalWindow: true,
+          membershipEligible: true,
+          workspaceAvailable: true,
+          seatAvailable: false,
+        },
+        membership: {
+          membershipId: 'MEM-100001',
+          membershipPlan: 'Scholar Monthly',
+          currentStatus: 'ACTIVE',
+          eligible: true,
+          reason: null,
+        },
+        verifiedAt: '2026-12-28T06:00:00.000Z',
+      });
+
+    renderWithQueryClient(<BookingReferenceSearch />);
+
+    fireEvent.change(screen.getByLabelText(/booking reference/i), {
+      target: { value: 'BK-1A2B3C' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /^search$/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText('Aarav Mehta')).toBeTruthy();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /verify booking/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText('Verification endpoint unavailable')).toBeTruthy();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /try again/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText('Ineligible')).toBeTruthy();
+    });
+
+    expect(screen.getByText('Booking has been cancelled.')).toBeTruthy();
+    expect(
+      screen.getByText('Assigned seat is currently blocked for maintenance.')
+    ).toBeTruthy();
   });
 });

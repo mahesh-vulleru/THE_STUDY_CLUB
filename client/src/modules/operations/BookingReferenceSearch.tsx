@@ -1,11 +1,15 @@
 import React, { useState } from 'react';
-import { Search } from 'lucide-react';
+import { CheckCircle2, Search, ShieldCheck, XCircle } from 'lucide-react';
 import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
 import { Card } from '../../components/ui/Card';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { ErrorState } from '../../components/ui/ErrorState';
 import { Skeleton } from '../../components/ui/Skeleton';
+import {
+  BookingVerificationResult,
+  verifyOperationsBooking,
+} from './operationsApi';
 import { OperationsSearchBar } from './OperationsSearchBar';
 import { useBookingSearch } from './useBookingSearch';
 
@@ -50,13 +54,47 @@ const getBookingStatusVariant = (
   }
 };
 
+interface BookingVerificationStateEntry {
+  isLoading: boolean;
+  result?: BookingVerificationResult;
+  error?: string;
+}
+
 export const BookingReferenceSearch: React.FC = () => {
   const [inputValue, setInputValue] = useState('');
   const [validationError, setValidationError] = useState<string | undefined>();
   const [submittedReference, setSubmittedReference] = useState<string | null>(null);
+  const [verifications, setVerifications] = useState<
+    Record<string, BookingVerificationStateEntry>
+  >({});
 
   const { data, isLoading, isFetching, isError, error, refetch } =
     useBookingSearch(submittedReference);
+
+  const handleVerifyBooking = async (bookingId: string) => {
+    setVerifications((prev) => ({
+      ...prev,
+      [bookingId]: { isLoading: true },
+    }));
+
+    try {
+      const result = await verifyOperationsBooking(bookingId);
+      setVerifications((prev) => ({
+        ...prev,
+        [bookingId]: { isLoading: false, result },
+      }));
+    } catch (err) {
+      const apiErr = err as ApiErrorShape;
+      const errMessage =
+        apiErr?.response?.data?.message ||
+        apiErr?.message ||
+        'Unable to verify booking eligibility.';
+      setVerifications((prev) => ({
+        ...prev,
+        [bookingId]: { isLoading: false, error: errMessage },
+      }));
+    }
+  };
 
   const handleSearch = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -79,6 +117,7 @@ export const BookingReferenceSearch: React.FC = () => {
 
     setValidationError(undefined);
     setInputValue(sanitized);
+    setVerifications({});
 
     if (sanitized === submittedReference) {
       void refetch();
@@ -92,6 +131,7 @@ export const BookingReferenceSearch: React.FC = () => {
     setInputValue('');
     setValidationError(undefined);
     setSubmittedReference(null);
+    setVerifications({});
   };
 
   const bookings = data?.bookings ?? [];
@@ -160,42 +200,125 @@ export const BookingReferenceSearch: React.FC = () => {
                     <th className="py-3 pr-4">Workspace</th>
                     <th className="py-3 pr-4">Seat Number</th>
                     <th className="py-3 pr-4">Booking Time</th>
-                    <th className="py-3">Status</th>
+                    <th className="py-3 pr-4">Status</th>
+                    <th className="py-3">Verification</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-stone-100">
-                  {bookings.map((booking) => (
-                    <tr key={booking.id} className="hover:bg-[#F5F0E6]/40 transition-colors">
-                      <td className="py-3.5 pr-4 font-mono text-xs font-semibold text-[#26382B]">
-                        {booking.bookingReference}
-                      </td>
-                      <td className="py-3.5 pr-4 font-medium text-[#17251D]">
-                        {booking.studentName}
-                      </td>
-                      <td className="py-3.5 pr-4 text-stone-700">
-                        <span>{booking.workspace}</span>
-                        {booking.workspaceFloor && (
-                          <span className="block text-xs text-stone-500">
-                            {booking.workspaceFloor}
-                          </span>
+                  {bookings.map((booking) => {
+                    const verification = verifications[booking.id];
+                    return (
+                      <React.Fragment key={booking.id}>
+                        <tr className="hover:bg-[#F5F0E6]/40 transition-colors">
+                          <td className="py-3.5 pr-4 font-mono text-xs font-semibold text-[#26382B]">
+                            {booking.bookingReference}
+                          </td>
+                          <td className="py-3.5 pr-4 font-medium text-[#17251D]">
+                            {booking.studentName}
+                          </td>
+                          <td className="py-3.5 pr-4 text-stone-700">
+                            <span>{booking.workspace}</span>
+                            {booking.workspaceFloor && (
+                              <span className="block text-xs text-stone-500">
+                                {booking.workspaceFloor}
+                              </span>
+                            )}
+                          </td>
+                          <td className="py-3.5 pr-4 text-stone-700">
+                            {booking.seatNumber || 'Unassigned'}
+                          </td>
+                          <td className="py-3.5 pr-4 text-stone-700">
+                            <span className="font-medium text-[#17251D]">
+                              {formatDate(booking.startTime)}
+                            </span>{' '}
+                            &middot; {formatTime(booking.startTime)} &ndash;{' '}
+                            {formatTime(booking.endTime)}
+                          </td>
+                          <td className="py-3.5 pr-4">
+                            <Badge variant={getBookingStatusVariant(booking.status)}>
+                              {booking.status}
+                            </Badge>
+                          </td>
+                          <td className="py-3.5">
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              isLoading={Boolean(verification?.isLoading)}
+                              disabled={Boolean(verification?.isLoading)}
+                              onClick={() => void handleVerifyBooking(booking.id)}
+                            >
+                              <ShieldCheck className="h-3.5 w-3.5" />
+                              <span>
+                                {verification?.isLoading ? 'Verifying...' : 'Verify Booking'}
+                              </span>
+                            </Button>
+                          </td>
+                        </tr>
+
+                        {verification?.error && (
+                          <tr>
+                            <td colSpan={7} className="pb-3.5 pt-1">
+                              <ErrorState
+                                message={verification.error}
+                                onRetry={() => void handleVerifyBooking(booking.id)}
+                              />
+                            </td>
+                          </tr>
                         )}
-                      </td>
-                      <td className="py-3.5 pr-4 text-stone-700">
-                        {booking.seatNumber || 'Unassigned'}
-                      </td>
-                      <td className="py-3.5 pr-4 text-stone-700">
-                        <span className="font-medium text-[#17251D]">
-                          {formatDate(booking.startTime)}
-                        </span>{' '}
-                        &middot; {formatTime(booking.startTime)} &ndash; {formatTime(booking.endTime)}
-                      </td>
-                      <td className="py-3.5">
-                        <Badge variant={getBookingStatusVariant(booking.status)}>
-                          {booking.status}
-                        </Badge>
-                      </td>
-                    </tr>
-                  ))}
+
+                        {verification?.result && (
+                          <tr>
+                            <td colSpan={7} className="pb-3.5 pt-1">
+                              <div
+                                className={`rounded-lg border p-3.5 text-xs ${
+                                  verification.result.eligible
+                                    ? 'border-emerald-200 bg-emerald-50/70 text-emerald-950'
+                                    : 'border-red-200 bg-red-50/70 text-red-950'
+                                }`}
+                                aria-label={`Booking verification result for ${booking.bookingReference}`}
+                              >
+                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                  <div className="flex items-center gap-2">
+                                    {verification.result.eligible ? (
+                                      <CheckCircle2 className="h-4 w-4 text-emerald-700" />
+                                    ) : (
+                                      <XCircle className="h-4 w-4 text-red-700" />
+                                    )}
+                                    <Badge
+                                      variant={
+                                        verification.result.eligible ? 'success' : 'danger'
+                                      }
+                                    >
+                                      {verification.result.eligible ? 'Eligible' : 'Ineligible'}
+                                    </Badge>
+                                    <span className="font-semibold">
+                                      {verification.result.bookingReference} &middot; Membership:{' '}
+                                      {verification.result.membership.currentStatus}
+                                    </span>
+                                  </div>
+                                  {verification.result.membership.membershipPlan && (
+                                    <span className="font-medium">
+                                      Plan: {verification.result.membership.membershipPlan}
+                                    </span>
+                                  )}
+                                </div>
+
+                                {!verification.result.eligible &&
+                                  verification.result.reasons.length > 0 && (
+                                    <ul className="mt-2 list-disc space-y-1 pl-5 font-medium">
+                                      {verification.result.reasons.map((itemReason) => (
+                                        <li key={itemReason}>{itemReason}</li>
+                                      ))}
+                                    </ul>
+                                  )}
+                              </div>
+                            </td>
+                          </tr>
+                        )}
+                      </React.Fragment>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>

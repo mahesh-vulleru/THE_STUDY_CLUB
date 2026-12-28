@@ -1156,3 +1156,242 @@ export const verifyMemberEligibility = async (
     verifiedAt: now.toISOString(),
   };
 };
+
+export interface BookingVerificationResult {
+  bookingId: string;
+  bookingReference: string;
+  studentName: string;
+  workspace: string;
+  seatNumber: string | null;
+  startTime: string;
+  endTime: string;
+  bookingStatus: string;
+  eligible: boolean;
+  reasons: string[];
+  reason: string | null;
+  checks: {
+    bookingStatusValid: boolean;
+    withinArrivalWindow: boolean;
+    membershipEligible: boolean;
+    workspaceAvailable: boolean;
+    seatAvailable: boolean;
+  };
+  membership: {
+    membershipId: string | null;
+    membershipPlan: string | null;
+    currentStatus: string;
+    eligible: boolean;
+    reason: string | null;
+  };
+  verifiedAt: string;
+}
+
+interface PopulatedBookingUser {
+  _id: { toString(): string };
+  fullName?: string;
+}
+
+interface PopulatedBookingSpace {
+  _id: { toString(): string };
+  name?: string;
+  isActive?: boolean;
+  capacity?: number;
+}
+
+interface PopulatedBookingSeat {
+  _id: { toString(): string };
+  seatCode?: string;
+  status?: string;
+  space?: { toString(): string };
+}
+
+export const verifyBookingEligibility = async (
+  bookingId: string,
+  referenceDate?: Date
+): Promise<BookingVerificationResult> => {
+  const now = referenceDate ? new Date(referenceDate) : new Date();
+  const startOfToday = new Date(now);
+  startOfToday.setHours(0, 0, 0, 0);
+  const startOfTomorrow = new Date(startOfToday);
+  startOfTomorrow.setDate(startOfTomorrow.getDate() + 1);
+
+  const booking = await Booking.findById(bookingId)
+    .select('_id user space seat startTime endTime status')
+    .populate('user', 'fullName')
+    .populate('space', 'name isActive capacity')
+    .populate('seat', 'seatCode status space')
+    .lean();
+
+  if (!booking) {
+    throw new AppError('Booking not found.', 404);
+  }
+
+  const userDoc = booking.user as unknown as PopulatedBookingUser | null;
+  const spaceDoc = booking.space as unknown as PopulatedBookingSpace | null;
+  const seatDoc = booking.seat as unknown as PopulatedBookingSeat | null;
+
+  const reasons: string[] = [];
+
+  // 1. Booking status check
+  let bookingStatusValid = true;
+  if (booking.status === BOOKING_STATUS.CANCELLED) {
+    bookingStatusValid = false;
+    reasons.push('Booking has been cancelled.');
+  } else if (booking.status === BOOKING_STATUS.CHECKED_IN) {
+    bookingStatusValid = false;
+    reasons.push('Student is already checked in for this booking.');
+  } else if (booking.status === BOOKING_STATUS.COMPLETED) {
+    bookingStatusValid = false;
+    reasons.push('Booking has already been completed.');
+  } else if (booking.status === BOOKING_STATUS.NO_SHOW) {
+    bookingStatusValid = false;
+    reasons.push('Booking has been marked as no-show.');
+  } else if (booking.status !== BOOKING_STATUS.CONFIRMED) {
+    bookingStatusValid = false;
+    reasons.push('Booking status is not eligible for check-in.');
+  }
+
+  // 2. Booking date & permitted arrival time check
+  const startTime = new Date(booking.startTime);
+  const endTime = new Date(booking.endTime);
+  let withinArrivalWindow = true;
+  if (endTime <= now) {
+    withinArrivalWindow = false;
+    reasons.push('Booking slot has expired.');
+  } else if (startTime >= startOfTomorrow) {
+    withinArrivalWindow = false;
+    reasons.push('Booking is scheduled for a future date.');
+  }
+
+  // 3. Student membership eligibility (reuse PR 07 verifyMemberEligibility)
+  let membershipResult: MemberVerificationResult;
+  if (userDoc?._id) {
+    try {
+      membershipResult = await verifyMemberEligibility(userDoc._id.toString(), now);
+    } catch {
+      membershipResult = {
+        memberId: userDoc._id.toString(),
+        studentName: userDoc.fullName || 'Student',
+        membershipId: null,
+        membershipPlan: null,
+        accessHours: null,
+        planStatus: null,
+        currentStatus: 'MISSING',
+        startDate: null,
+        endDate: null,
+        eligible: false,
+        reason: 'Student account is not eligible for membership verification.',
+        verifiedAt: now.toISOString(),
+      };
+    }
+  } else {
+    membershipResult = {
+      memberId: '',
+      studentName: 'Student',
+      membershipId: null,
+      membershipPlan: null,
+      accessHours: null,
+      planStatus: null,
+      currentStatus: 'MISSING',
+      startDate: null,
+      endDate: null,
+      eligible: false,
+      reason: 'Student account associated with this booking was not found.',
+      verifiedAt: now.toISOString(),
+    };
+  }
+
+  const membershipEligible = membershipResult.eligible;
+  if (!membershipEligible) {
+    reasons.push(membershipResult.reason || 'Student membership is ineligible.');
+  }
+
+  // 4. Workspace availability check
+  let workspaceAvailable = true;
+  if (!spaceDoc || !spaceDoc.isActive) {
+    workspaceAvailable = false;
+    reasons.push('Assigned workspace is inactive or unavailable.');
+  } else if (!booking.seat) {
+    const [spaceSeatsCount, maintenanceCount, activeCheckInsCount] = await Promise.all([
+      Seat.countDocuments({ space: spaceDoc._id }),
+      Seat.countDocuments({ space: spaceDoc._id, status: SEAT_STATUS.MAINTENANCE }),
+      Booking.countDocuments({
+        _id: { $ne: booking._id },
+        space: spaceDoc._id,
+        status: BOOKING_STATUS.CHECKED_IN,
+      }),
+    ]);
+
+    const operationalCapacity =
+      spaceSeatsCount > 0 ? spaceSeatsCount - maintenanceCount : spaceDoc.capacity || 0;
+
+    if (operationalCapacity <= 0 || activeCheckInsCount >= operationalCapacity) {
+      workspaceAvailable = false;
+      reasons.push('Assigned workspace is currently at full capacity.');
+    }
+  }
+
+  // 5. Assigned seat availability check
+  let seatAvailable = true;
+  if (booking.seat) {
+    if (!seatDoc) {
+      seatAvailable = false;
+      reasons.push('Assigned seat record no longer exists.');
+    } else if (spaceDoc && seatDoc.space?.toString() !== spaceDoc._id.toString()) {
+      seatAvailable = false;
+      reasons.push('Assigned seat does not belong to the booking workspace.');
+    } else if (seatDoc.status === SEAT_STATUS.MAINTENANCE) {
+      seatAvailable = false;
+      reasons.push('Assigned seat is currently blocked for maintenance.');
+    } else if (seatDoc.status === SEAT_STATUS.OCCUPIED) {
+      seatAvailable = false;
+      reasons.push('Assigned seat is currently occupied.');
+    } else if (
+      seatDoc.status !== SEAT_STATUS.AVAILABLE &&
+      seatDoc.status !== SEAT_STATUS.RESERVED
+    ) {
+      seatAvailable = false;
+      reasons.push('Assigned seat is unavailable.');
+    } else {
+      const seatOccupiedByCheckIn = await Booking.exists({
+        _id: { $ne: booking._id },
+        seat: seatDoc._id,
+        status: BOOKING_STATUS.CHECKED_IN,
+      });
+      if (seatOccupiedByCheckIn) {
+        seatAvailable = false;
+        reasons.push('Assigned seat is currently occupied by an active check-in.');
+      }
+    }
+  }
+
+  const id = booking._id.toString();
+  return {
+    bookingId: id,
+    bookingReference: formatBookingReference(id),
+    studentName: userDoc?.fullName || 'Student',
+    workspace: spaceDoc?.name || 'Study Space',
+    seatNumber: seatDoc?.seatCode || null,
+    startTime: startTime.toISOString(),
+    endTime: endTime.toISOString(),
+    bookingStatus: booking.status,
+    eligible: reasons.length === 0,
+    reasons,
+    reason: reasons[0] || null,
+    checks: {
+      bookingStatusValid,
+      withinArrivalWindow,
+      membershipEligible,
+      workspaceAvailable,
+      seatAvailable,
+    },
+    membership: {
+      membershipId: membershipResult.membershipId,
+      membershipPlan: membershipResult.membershipPlan,
+      currentStatus: membershipResult.currentStatus,
+      eligible: membershipResult.eligible,
+      reason: membershipResult.reason,
+    },
+    verifiedAt: now.toISOString(),
+  };
+};

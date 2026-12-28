@@ -7,6 +7,7 @@ import {
   getTodayOperationsOverview,
   getUpcomingOperationsBookings,
   searchOperationsMembers,
+  verifyBookingEligibility,
   verifyMemberEligibility,
 } from './operationsService';
 
@@ -116,6 +117,25 @@ export const verifyMember = async (
       res,
       200,
       'Membership eligibility verified successfully.',
+      verification
+    );
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const verifyBooking = async (
+  req: AuthRequest,
+  res: Response,
+  next: NextFunction
+) => {
+  try {
+    const bookingId = String(req.params.bookingId);
+    const verification = await verifyBookingEligibility(bookingId);
+    return sendSuccess(
+      res,
+      200,
+      'Booking eligibility verified successfully.',
       verification
     );
   } catch (err) {
