@@ -9,3 +9,4 @@ export { Notification } from './Notification';
 export { Event } from './Event';
 export { Review } from './Review';
 export { AuditLog } from './AuditLog';
+export { CafeCategory } from './CafeCategory';
