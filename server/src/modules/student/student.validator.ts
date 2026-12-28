@@ -10,3 +10,38 @@ export const createSubscriptionSchema = z.object({
     autoRenew: z.boolean().optional().default(false),
   }),
 });
+
+export const seatAvailabilitySchema = z.object({
+  query: z.object({
+    spaceId: z.string().regex(objectIdRegex, 'Invalid space ID'),
+    startTime: z.string().datetime('Valid ISO startTime is required'),
+    endTime: z.string().datetime('Valid ISO endTime is required'),
+  }),
+});
+
+export const createBookingSchema = z.object({
+  body: z.object({
+    spaceId: z.string().regex(objectIdRegex, 'Invalid space ID'),
+    seatId: z.string().regex(objectIdRegex, 'Invalid seat ID'),
+    startTime: z.string().datetime('Valid ISO startTime is required'),
+    endTime: z.string().datetime('Valid ISO endTime is required'),
+    notes: z.string().trim().max(300).optional(),
+  }),
+});
+
+export const rescheduleBookingSchema = z.object({
+  params: z.object({
+    id: z.string().regex(objectIdRegex, 'Invalid booking ID'),
+  }),
+  body: z.object({
+    startTime: z.string().datetime('Valid ISO startTime is required'),
+    endTime: z.string().datetime('Valid ISO endTime is required'),
+    notes: z.string().trim().max(300).optional(),
+  }),
+});
+
+export const bookingIdParamSchema = z.object({
+  params: z.object({
+    id: z.string().regex(objectIdRegex, 'Invalid booking ID'),
+  }),
+});

@@ -3,7 +3,13 @@ import { ROLES } from '../../constants/roles';
 import { authenticate, authorize } from '../../middleware/authMiddleware';
 import { validate } from '../../middleware/validate';
 import * as studentController from './student.controller';
-import { createSubscriptionSchema } from './student.validator';
+import {
+  bookingIdParamSchema,
+  createBookingSchema,
+  createSubscriptionSchema,
+  rescheduleBookingSchema,
+  seatAvailabilitySchema,
+} from './student.validator';
 
 const router = Router();
 
@@ -13,8 +19,16 @@ router.use(
 );
 
 router.get('/overview', studentController.getOverview);
+
 router.get('/membership', studentController.getMembership);
 router.get('/subscriptions', studentController.getSubscriptions);
 router.post('/subscriptions', validate(createSubscriptionSchema), studentController.createSubscription);
+
+router.get('/spaces', studentController.getSpaces);
+router.get('/seats/availability', validate(seatAvailabilitySchema), studentController.getSeatAvailability);
+router.get('/bookings', studentController.getBookings);
+router.post('/bookings', validate(createBookingSchema), studentController.createBooking);
+router.patch('/bookings/:id', validate(rescheduleBookingSchema), studentController.rescheduleBooking);
+router.delete('/bookings/:id', validate(bookingIdParamSchema), studentController.cancelBooking);
 
 export default router;

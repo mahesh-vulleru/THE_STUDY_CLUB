@@ -115,3 +115,54 @@ export interface CreateSubscriptionResponse {
     transactionRef: string;
   };
 }
+
+export interface StudentSpace {
+  _id: string;
+  name: string;
+  slug: string;
+  category: string;
+  description: string;
+  capacity: number;
+  amenities: string[];
+  hourlyRate: number;
+  floor: string;
+  imageUrl?: string;
+}
+
+export type SeatAvailabilityState = 'AVAILABLE' | 'BOOKED' | 'BLOCKED' | 'MAINTENANCE';
+
+export interface SeatAvailabilityItem {
+  id: string;
+  seatCode: string;
+  hasPowerOutlet: boolean;
+  isQuietZone: boolean;
+  seatStatus: string;
+  availability: SeatAvailabilityState;
+}
+
+export interface SeatAvailabilityResponse {
+  space: { id: string; name: string; floor: string };
+  slot: { startTime: string; endTime: string };
+  seats: SeatAvailabilityItem[];
+}
+
+export interface StudentBookingItem {
+  id: string;
+  reference: string;
+  status: 'CONFIRMED' | 'CHECKED_IN' | 'COMPLETED' | 'CANCELLED' | 'NO_SHOW';
+  startTime: string;
+  endTime: string;
+  notes: string | null;
+  space: { _id: string; name: string; floor: string; category: string };
+  seat: { _id: string; seatCode: string } | null;
+  canModify?: boolean;
+  createdAt?: string;
+}
+
+export interface CreateBookingPayload {
+  spaceId: string;
+  seatId: string;
+  startTime: string;
+  endTime: string;
+  notes?: string;
+}

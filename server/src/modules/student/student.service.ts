@@ -4,12 +4,15 @@ import {
   BOOKING_STATUS,
   MEMBERSHIP_STATUS,
   PAYMENT_STATUS,
+  SEAT_STATUS,
   SUBSCRIPTION_STATUS,
 } from '../../constants/statuses';
 import { Booking } from '../../models/Booking';
 import { Membership } from '../../models/Membership';
 import { Notification } from '../../models/Notification';
 import { Payment } from '../../models/Payment';
+import { Seat } from '../../models/Seat';
+import { Space } from '../../models/Space';
 import { Subscription } from '../../models/Subscription';
 import { AppError } from '../../utils/AppError';
 
@@ -264,5 +267,302 @@ export const createSubscriptionRequest = async (
       status: payment.status,
       transactionRef: payment.transactionRef,
     },
+  };
+};
+
+const makeBookingRef = (id: string) => `TSC-BK-${id.slice(-6).toUpperCase()}`;
+
+const assertValidTimeRange = (startTime: Date, endTime: Date) => {
+  if (Number.isNaN(startTime.getTime()) || Number.isNaN(endTime.getTime())) {
+    throw new AppError('Invalid booking time range.', 400);
+  }
+  if (endTime <= startTime) {
+    throw new AppError('End time must be after start time.', 400);
+  }
+  if (startTime < new Date()) {
+    throw new AppError('Booking start time must be in the future.', 400);
+  }
+  const durationHours = (endTime.getTime() - startTime.getTime()) / (1000 * 60 * 60);
+  if (durationHours > 12) {
+    throw new AppError('A single booking cannot exceed 12 hours.', 400);
+  }
+};
+
+const assertActiveMembership = async (userObjectId: Types.ObjectId) => {
+  const active = await Subscription.findOne({
+    user: userObjectId,
+    status: SUBSCRIPTION_STATUS.ACTIVE,
+    endDate: { $gte: new Date() },
+  });
+  if (!active) {
+    throw new AppError(
+      'An active, non-expired membership is required to book a seat.',
+      403
+    );
+  }
+};
+
+export const getStudentSpaces = async () => {
+  return Space.find({ isActive: true })
+    .sort({ name: 1 })
+    .select('name slug category description capacity amenities hourlyRate floor imageUrl');
+};
+
+export const getSeatAvailability = async (
+  spaceId: string,
+  startIso: string,
+  endIso: string
+) => {
+  const startTime = new Date(startIso);
+  const endTime = new Date(endIso);
+  if (Number.isNaN(startTime.getTime()) || Number.isNaN(endTime.getTime()) || endTime <= startTime) {
+    throw new AppError('Invalid date/time slot.', 400);
+  }
+
+  const space = await Space.findOne({ _id: spaceId, isActive: true });
+  if (!space) {
+    throw new AppError('Selected space not found or inactive.', 404);
+  }
+
+  const [seats, overlappingBookings] = await Promise.all([
+    Seat.find({ space: space._id }).sort({ seatCode: 1 }),
+    Booking.find({
+      space: space._id,
+      seat: { $exists: true, $ne: null },
+      status: { $in: [BOOKING_STATUS.CONFIRMED, BOOKING_STATUS.CHECKED_IN] },
+      startTime: { $lt: endTime },
+      endTime: { $gt: startTime },
+    }).select('seat'),
+  ]);
+
+  const bookedSeatIds = new Set(
+    overlappingBookings.map((b) => b.seat?.toString()).filter(Boolean) as string[]
+  );
+
+  const seatStates = seats.map((seat) => {
+    const id = seat._id.toString();
+    let availability: 'AVAILABLE' | 'BOOKED' | 'BLOCKED' | 'MAINTENANCE' = 'AVAILABLE';
+    if (seat.status === SEAT_STATUS.MAINTENANCE) {
+      availability = 'MAINTENANCE';
+    } else if (seat.status === SEAT_STATUS.OCCUPIED || seat.status === SEAT_STATUS.RESERVED) {
+      availability = 'BLOCKED';
+    } else if (bookedSeatIds.has(id)) {
+      availability = 'BOOKED';
+    }
+
+    return {
+      id,
+      seatCode: seat.seatCode,
+      hasPowerOutlet: seat.hasPowerOutlet,
+      isQuietZone: seat.isQuietZone,
+      seatStatus: seat.status,
+      availability,
+    };
+  });
+
+  return {
+    space: { id: space._id.toString(), name: space.name, floor: space.floor },
+    slot: { startTime, endTime },
+    seats: seatStates,
+  };
+};
+
+export const createStudentBooking = async (
+  userId: string,
+  input: {
+    spaceId: string;
+    seatId: string;
+    startTime: string;
+    endTime: string;
+    notes?: string;
+  }
+) => {
+  const userObjectId = new Types.ObjectId(userId);
+  const startTime = new Date(input.startTime);
+  const endTime = new Date(input.endTime);
+  assertValidTimeRange(startTime, endTime);
+  await assertActiveMembership(userObjectId);
+
+  const [space, seat] = await Promise.all([
+    Space.findOne({ _id: input.spaceId, isActive: true }),
+    Seat.findOne({ _id: input.seatId, space: input.spaceId }),
+  ]);
+
+  if (!space) throw new AppError('Space not found or inactive.', 404);
+  if (!seat) throw new AppError('Seat not found in the selected space.', 404);
+  if (seat.status !== SEAT_STATUS.AVAILABLE) {
+    throw new AppError(`Seat ${seat.seatCode} is currently unavailable (${seat.status}).`, 409);
+  }
+
+  const [seatOverlap, userOverlap] = await Promise.all([
+    Booking.findOne({
+      seat: seat._id,
+      status: { $in: [BOOKING_STATUS.CONFIRMED, BOOKING_STATUS.CHECKED_IN] },
+      startTime: { $lt: endTime },
+      endTime: { $gt: startTime },
+    }),
+    Booking.findOne({
+      user: userObjectId,
+      status: { $in: [BOOKING_STATUS.CONFIRMED, BOOKING_STATUS.CHECKED_IN] },
+      startTime: { $lt: endTime },
+      endTime: { $gt: startTime },
+    }),
+  ]);
+
+  if (seatOverlap) {
+    throw new AppError(`Seat ${seat.seatCode} is already booked for this slot.`, 409);
+  }
+  if (userOverlap) {
+    throw new AppError('You already have an overlapping booking during this time slot.', 409);
+  }
+
+  const booking = await Booking.create({
+    user: userObjectId,
+    space: space._id,
+    seat: seat._id,
+    startTime,
+    endTime,
+    status: BOOKING_STATUS.CONFIRMED,
+    notes: input.notes,
+  });
+
+  const populated = await Booking.findById(booking._id)
+    .populate('space', 'name floor category')
+    .populate('seat', 'seatCode hasPowerOutlet isQuietZone');
+
+  return {
+    id: booking._id.toString(),
+    reference: makeBookingRef(booking._id.toString()),
+    status: populated!.status,
+    startTime: populated!.startTime,
+    endTime: populated!.endTime,
+    notes: populated!.notes || null,
+    space: populated!.space,
+    seat: populated!.seat,
+  };
+};
+
+export const getStudentBookings = async (userId: string, scope?: string) => {
+  const userObjectId = new Types.ObjectId(userId);
+  const now = new Date();
+  const filter: Record<string, unknown> = { user: userObjectId };
+
+  if (scope === 'upcoming') {
+    filter.status = { $in: [BOOKING_STATUS.CONFIRMED, BOOKING_STATUS.CHECKED_IN] };
+    filter.endTime = { $gte: now };
+  } else if (scope === 'past') {
+    filter.$or = [
+      { status: { $in: [BOOKING_STATUS.COMPLETED, BOOKING_STATUS.NO_SHOW] } },
+      { status: BOOKING_STATUS.CONFIRMED, endTime: { $lt: now } },
+    ];
+  } else if (scope === 'cancelled') {
+    filter.status = BOOKING_STATUS.CANCELLED;
+  }
+
+  const bookings = await Booking.find(filter)
+    .sort({ startTime: scope === 'upcoming' ? 1 : -1 })
+    .populate('space', 'name floor category')
+    .populate('seat', 'seatCode');
+
+  return bookings.map((b) => ({
+    id: b._id.toString(),
+    reference: makeBookingRef(b._id.toString()),
+    status: b.status,
+    startTime: b.startTime,
+    endTime: b.endTime,
+    notes: b.notes || null,
+    space: b.space,
+    seat: b.seat || null,
+    canModify: b.status === BOOKING_STATUS.CONFIRMED && b.startTime > now,
+    createdAt: b.createdAt,
+  }));
+};
+
+export const rescheduleStudentBooking = async (
+  userId: string,
+  bookingId: string,
+  input: { startTime: string; endTime: string; notes?: string }
+) => {
+  const userObjectId = new Types.ObjectId(userId);
+  const booking = await Booking.findOne({ _id: bookingId, user: userObjectId });
+  if (!booking) {
+    throw new AppError('Booking not found.', 404);
+  }
+  const now = new Date();
+  if (booking.status !== BOOKING_STATUS.CONFIRMED || booking.startTime <= now) {
+    throw new AppError('Only upcoming confirmed bookings can be rescheduled.', 400);
+  }
+
+  const startTime = new Date(input.startTime);
+  const endTime = new Date(input.endTime);
+  assertValidTimeRange(startTime, endTime);
+  await assertActiveMembership(userObjectId);
+
+  const [seatOverlap, userOverlap] = await Promise.all([
+    booking.seat
+      ? Booking.findOne({
+          _id: { $ne: booking._id },
+          seat: booking.seat,
+          status: { $in: [BOOKING_STATUS.CONFIRMED, BOOKING_STATUS.CHECKED_IN] },
+          startTime: { $lt: endTime },
+          endTime: { $gt: startTime },
+        })
+      : Promise.resolve(null),
+    Booking.findOne({
+      _id: { $ne: booking._id },
+      user: userObjectId,
+      status: { $in: [BOOKING_STATUS.CONFIRMED, BOOKING_STATUS.CHECKED_IN] },
+      startTime: { $lt: endTime },
+      endTime: { $gt: startTime },
+    }),
+  ]);
+
+  if (seatOverlap) {
+    throw new AppError('This seat is already booked for the requested time slot.', 409);
+  }
+  if (userOverlap) {
+    throw new AppError('You already have another overlapping booking for this slot.', 409);
+  }
+
+  booking.startTime = startTime;
+  booking.endTime = endTime;
+  if (input.notes !== undefined) booking.notes = input.notes;
+  await booking.save();
+
+  const populated = await Booking.findById(booking._id)
+    .populate('space', 'name floor category')
+    .populate('seat', 'seatCode');
+
+  return {
+    id: booking._id.toString(),
+    reference: makeBookingRef(booking._id.toString()),
+    status: populated!.status,
+    startTime: populated!.startTime,
+    endTime: populated!.endTime,
+    notes: populated!.notes || null,
+    space: populated!.space,
+    seat: populated!.seat || null,
+  };
+};
+
+export const cancelStudentBooking = async (userId: string, bookingId: string) => {
+  const booking = await Booking.findOne({
+    _id: bookingId,
+    user: new Types.ObjectId(userId),
+  });
+  if (!booking) {
+    throw new AppError('Booking not found.', 404);
+  }
+  if (booking.status !== BOOKING_STATUS.CONFIRMED || booking.startTime <= new Date()) {
+    throw new AppError('Only upcoming confirmed bookings can be cancelled.', 400);
+  }
+
+  booking.status = BOOKING_STATUS.CANCELLED;
+  await booking.save();
+
+  return {
+    id: booking._id.toString(),
+    reference: makeBookingRef(booking._id.toString()),
+    status: booking.status,
   };
 };
