@@ -15,6 +15,12 @@ const adminNav: NavItem[] = [
 
 export const AdminDashboard: React.FC = () => (
   <DashboardShell title="Admin Control Center" roleLabel="Administrator" navItems={adminNav}>
+    <div className="mb-6">
+      <h2 className="font-serif text-2xl font-bold text-[#17251D]">Overview</h2>
+      <p className="mt-1 text-sm text-stone-600">
+        Monitor platform operations, user roles, revenue, and system audit activity.
+      </p>
+    </div>
     <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
       <Card>
         <Badge variant="forest">Foundation Shell</Badge>
