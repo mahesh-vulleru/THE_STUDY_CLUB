@@ -8,6 +8,7 @@ export const createSubscriptionSchema = z.object({
     billingCycle: z.enum(['MONTHLY', 'QUARTERLY']).default('MONTHLY'),
     method: z.enum(['UPI', 'CARD', 'NET_BANKING', 'CASH']).default('UPI'),
     autoRenew: z.boolean().optional().default(false),
+    promoCode: z.string().trim().max(32).optional(),
   }),
 });
 

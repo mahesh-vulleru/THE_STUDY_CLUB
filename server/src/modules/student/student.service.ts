@@ -21,6 +21,7 @@ import { Subscription } from '../../models/Subscription';
 import { AppError } from '../../utils/AppError';
 import { EventRsvp } from './eventRsvp.model';
 import { FavoriteSeat } from './favoriteSeat.model';
+import { PromoCode } from './promoCode.model';
 import { StudentPreference } from './studentPreference.model';
 import { SupportTicket } from './supportTicket.model';
 import { WaitlistEntry } from './waitlist.model';
@@ -214,6 +215,7 @@ export const createSubscriptionRequest = async (
     billingCycle: 'MONTHLY' | 'QUARTERLY';
     method: 'UPI' | 'CARD' | 'NET_BANKING' | 'CASH';
     autoRenew?: boolean;
+    promoCode?: string;
   }
 ) => {
   const plan = await Membership.findOne({
@@ -225,11 +227,34 @@ export const createSubscriptionRequest = async (
     throw new AppError('Selected membership plan is unavailable.', 404);
   }
 
-  // Strictly compute price and dates on the server; never trust client values.
+  // Strictly compute price, discount, and dates on the server; never trust client values.
   const isQuarterly = input.billingCycle === 'QUARTERLY';
-  const amount = isQuarterly
+  const baseAmount = isQuarterly
     ? (plan.priceQuarterly ?? plan.priceMonthly * 3)
     : plan.priceMonthly;
+  let discountAmount = 0;
+  let appliedPromo: string | null = null;
+
+  if (input.promoCode) {
+    const normalized = input.promoCode.trim().toUpperCase();
+    const promo = await PromoCode.findOneAndUpdate(
+      {
+        code: normalized,
+        isActive: true,
+        expiresAt: { $gt: new Date() },
+        $expr: { $lt: ['$usedCount', '$maxUses'] },
+      },
+      { $inc: { usedCount: 1 } },
+      { new: true }
+    );
+    if (!promo) {
+      throw new AppError('Invalid, expired, or exhausted promo code.', 400);
+    }
+    discountAmount = Math.round((baseAmount * promo.discountPercent) / 100);
+    appliedPromo = promo.code;
+  }
+
+  const amount = Math.max(0, baseAmount - discountAmount);
   const durationDays = isQuarterly ? 90 : 30;
 
   const startDate = new Date();
@@ -271,6 +296,8 @@ export const createSubscriptionRequest = async (
     payment: {
       id: payment._id.toString(),
       amount: payment.amount,
+      discountAmount,
+      promoCode: appliedPromo,
       currency: payment.currency,
       method: payment.method,
       status: payment.status,
@@ -1302,5 +1329,13 @@ export const updateStudentPreferences = async (
     expiryAlerts: pref.expiryAlerts,
     announcements: pref.announcements,
     emailDigest: pref.emailDigest,
+  };
+};
+
+export const getStudentReferral = async (userId: string) => {
+  const code = `TSC-REF-${userId.slice(-6).toUpperCase()}`;
+  return {
+    referralCode: code,
+    shareMessage: `Join THE STUDY CLUB with my referral code ${code} for student workspace access!`,
   };
 };

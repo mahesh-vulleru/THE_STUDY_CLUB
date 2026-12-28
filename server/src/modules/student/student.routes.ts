@@ -79,4 +79,6 @@ router.patch('/subscriptions/:id/auto-renew', validate(autoRenewSchema), student
 router.get('/preferences', studentController.getPreferences);
 router.patch('/preferences', validate(updatePreferencesSchema), studentController.updatePreferences);
 
+router.get('/referral', studentController.getReferral);
+
 export default router;
