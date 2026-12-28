@@ -113,3 +113,57 @@ export const checkOutParamsSchema = z.object({
       .regex(/^[a-fA-F0-9]{24}$/, 'id must be a valid check-in ID'),
   }),
 });
+
+const validCheckInFilters = ['ALL', 'ACTIVE', 'COMPLETED', 'CHECKED_IN', 'CHECKED_OUT'] as const;
+
+export const getCheckInsQuerySchema = z.object({
+  query: z
+    .object({
+      q: z
+        .string()
+        .trim()
+        .min(1, 'Search query cannot be empty')
+        .max(100, 'Search query cannot exceed 100 characters')
+        .regex(
+          /^[a-zA-Z0-9@._+\s-]+$/,
+          'Search query contains unsupported characters'
+        )
+        .optional(),
+      from: z
+        .string()
+        .trim()
+        .refine((val) => !Number.isNaN(Date.parse(val)), {
+          message: 'from must be a valid date string (YYYY-MM-DD or ISO 8601)',
+        })
+        .optional(),
+      to: z
+        .string()
+        .trim()
+        .refine((val) => !Number.isNaN(Date.parse(val)), {
+          message: 'to must be a valid date string (YYYY-MM-DD or ISO 8601)',
+        })
+        .optional(),
+      status: z
+        .string()
+        .trim()
+        .refine(
+          (val) => (validCheckInFilters as readonly string[]).includes(val.toUpperCase()),
+          {
+            message: `status must be one of: ${validCheckInFilters.join(', ')}`,
+          }
+        )
+        .optional(),
+      page: z.coerce.number().int().min(1).default(1),
+      limit: z.coerce.number().int().min(1).max(50).default(10),
+    })
+    .refine(
+      (q) => {
+        if (!q.from || !q.to) return true;
+        return new Date(q.from).getTime() <= new Date(q.to).getTime();
+      },
+      {
+        message: "'from' date must be earlier than or equal to 'to' date",
+        path: ['from'],
+      }
+    ),
+});

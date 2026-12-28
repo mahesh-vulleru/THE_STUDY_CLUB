@@ -3,6 +3,7 @@ import { AuthRequest } from '../../middleware/authMiddleware';
 import { sendSuccess } from '../../utils/apiResponse';
 import {
   ArrivalFilter,
+  getAttendanceHistory,
   getOperationsOccupancy,
   getTodayOperationsOverview,
   getUpcomingOperationsBookings,
@@ -140,6 +141,30 @@ export const verifyBooking = async (
       'Booking eligibility verified successfully.',
       verification
     );
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const getCheckIns = async (
+  req: AuthRequest,
+  res: Response,
+  next: NextFunction
+) => {
+  try {
+    const q = req.query.q ? String(req.query.q) : undefined;
+    const from = req.query.from ? String(req.query.from) : undefined;
+    const to = req.query.to ? String(req.query.to) : undefined;
+    const status = req.query.status ? String(req.query.status) : undefined;
+    const page = req.query.page ? Number(req.query.page) : 1;
+    const limit = req.query.limit ? Number(req.query.limit) : 10;
+
+    const result = await getAttendanceHistory(
+      { q, from, to, status, page, limit },
+      { id: req.user!.id, role: req.user!.role }
+    );
+
+    return sendSuccess(res, 200, 'Attendance history fetched successfully.', result);
   } catch (err) {
     next(err);
   }
