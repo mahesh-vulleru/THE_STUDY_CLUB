@@ -51,15 +51,19 @@ export interface OperationsBookingsParams {
   date?: string;
   status?: string;
   upcoming?: 'true' | 'false';
+  reference?: string;
+  workspaceId?: string;
 }
 
 export interface OperationsBookingsData {
   date: string;
   lastUpdatedAt: string;
   filters: {
-    date: string;
+    date: string | null;
     statuses: string[];
     upcomingOnly: boolean;
+    reference?: string | null;
+    workspaceId?: string | null;
   };
   total: number;
   bookings: OperationalBookingItem[];

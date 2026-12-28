@@ -56,15 +56,19 @@ export interface OperationsBookingsFilters {
   date?: string;
   status?: string;
   upcoming?: 'true' | 'false';
+  reference?: string;
+  workspaceId?: string;
 }
 
 export interface OperationsBookingsResult {
   date: string;
   lastUpdatedAt: string;
   filters: {
-    date: string;
+    date: string | null;
     statuses: string[];
     upcomingOnly: boolean;
+    reference: string | null;
+    workspaceId: string | null;
   };
   total: number;
   bookings: OperationalBookingItem[];
@@ -623,15 +627,17 @@ export const getUpcomingOperationsBookings = async (
   referenceDate?: Date
 ): Promise<OperationsBookingsResult> => {
   const now = referenceDate ? new Date(referenceDate) : new Date();
-  const targetDate = parseDateInput(filters.date);
+  const sanitizedReference = filters.reference ? filters.reference.trim().toUpperCase() : null;
+  const isReferenceSearch = Boolean(sanitizedReference);
 
+  const targetDate = parseDateInput(filters.date);
   const dayStart = new Date(targetDate);
   dayStart.setHours(0, 0, 0, 0);
 
   const nextDayStart = new Date(dayStart);
   nextDayStart.setDate(nextDayStart.getDate() + 1);
 
-  const upcomingOnly = filters.upcoming !== 'false';
+  const upcomingOnly = filters.upcoming !== undefined ? filters.upcoming !== 'false' : !isReferenceSearch;
   const effectiveStatuses = filters.status
     ? filters.status.trim().toUpperCase() === 'ALL'
       ? Object.values(BOOKING_STATUS)
@@ -639,32 +645,96 @@ export const getUpcomingOperationsBookings = async (
           .split(',')
           .map((s) => s.trim().toUpperCase())
           .filter(Boolean)
-    : [BOOKING_STATUS.CONFIRMED];
+    : isReferenceSearch
+      ? Object.values(BOOKING_STATUS)
+      : [BOOKING_STATUS.CONFIRMED];
 
-  if (upcomingOnly && nextDayStart.getTime() <= now.getTime()) {
+  const activeSpaceQuery: Record<string, unknown> = { isActive: true };
+  if (filters.workspaceId) {
+    activeSpaceQuery._id = filters.workspaceId.trim();
+  }
+  const activeSpaces = await Space.find(activeSpaceQuery).select('_id').lean();
+  const activeSpaceIds = activeSpaces.map((space) => space._id);
+
+  const appliedDateStr = filters.date || !isReferenceSearch ? formatYmdLocal(dayStart) : null;
+
+  if (activeSpaceIds.length === 0) {
     return {
       date: dayStart.toISOString(),
       lastUpdatedAt: now.toISOString(),
       filters: {
-        date: formatYmdLocal(dayStart),
+        date: appliedDateStr,
         statuses: effectiveStatuses,
         upcomingOnly,
+        reference: sanitizedReference,
+        workspaceId: filters.workspaceId || null,
       },
       total: 0,
       bookings: [],
     };
   }
 
-  const startTimeFilter = upcomingOnly
-    ? dayStart.getTime() > now.getTime()
-      ? { $gte: dayStart, $lt: nextDayStart }
-      : { $gt: now, $lt: nextDayStart }
-    : { $gte: dayStart, $lt: nextDayStart };
+  if (!isReferenceSearch && upcomingOnly && nextDayStart.getTime() <= now.getTime()) {
+    return {
+      date: dayStart.toISOString(),
+      lastUpdatedAt: now.toISOString(),
+      filters: {
+        date: appliedDateStr,
+        statuses: effectiveStatuses,
+        upcomingOnly,
+        reference: sanitizedReference,
+        workspaceId: filters.workspaceId || null,
+      },
+      total: 0,
+      bookings: [],
+    };
+  }
 
-  const docs = await Booking.find({
-    startTime: startTimeFilter,
+  const query: Record<string, unknown> = {
+    space: { $in: activeSpaceIds },
     status: { $in: effectiveStatuses },
-  })
+  };
+
+  if (filters.date || !isReferenceSearch) {
+    query.startTime = upcomingOnly
+      ? dayStart.getTime() > now.getTime()
+        ? { $gte: dayStart, $lt: nextDayStart }
+        : { $gt: now, $lt: nextDayStart }
+      : { $gte: dayStart, $lt: nextDayStart };
+  }
+
+  let normalizedHex: string | null = null;
+  if (sanitizedReference) {
+    normalizedHex = sanitizedReference.startsWith('BK-')
+      ? sanitizedReference.slice(3)
+      : sanitizedReference;
+
+    if (!normalizedHex || !/^[0-9A-F]{1,24}$/.test(normalizedHex)) {
+      return {
+        date: dayStart.toISOString(),
+        lastUpdatedAt: now.toISOString(),
+        filters: {
+          date: appliedDateStr,
+          statuses: effectiveStatuses,
+          upcomingOnly,
+          reference: sanitizedReference,
+          workspaceId: filters.workspaceId || null,
+        },
+        total: 0,
+        bookings: [],
+      };
+    }
+
+    query.$expr = {
+      $regexMatch: {
+        input: { $toString: '$_id' },
+        regex: normalizedHex.length === 24 ? `^${normalizedHex}$` : normalizedHex,
+        options: 'i',
+      },
+    };
+  }
+
+  const docs = await Booking.find(query)
     .sort({ startTime: 1, createdAt: 1 })
     .select('_id user space seat startTime endTime status')
     .populate('user', 'fullName')
@@ -672,7 +742,7 @@ export const getUpcomingOperationsBookings = async (
     .populate('seat', 'seatCode')
     .lean();
 
-  const bookings: OperationalBookingItem[] = docs.map((booking) => {
+  const mappedBookings: OperationalBookingItem[] = docs.map((booking) => {
     const id = booking._id.toString();
     const userDoc = booking.user as unknown as PopulatedName | undefined;
     const spaceDoc = booking.space as unknown as PopulatedName | undefined;
@@ -691,13 +761,27 @@ export const getUpcomingOperationsBookings = async (
     };
   });
 
+  const bookings = sanitizedReference
+    ? mappedBookings.filter((item) => {
+        if (sanitizedReference.startsWith('BK-')) {
+          return item.bookingReference.includes(sanitizedReference);
+        }
+        return (
+          item.bookingReference.includes(sanitizedReference) ||
+          item.id.toUpperCase() === sanitizedReference
+        );
+      })
+    : mappedBookings;
+
   return {
     date: dayStart.toISOString(),
     lastUpdatedAt: now.toISOString(),
     filters: {
-      date: formatYmdLocal(dayStart),
+      date: appliedDateStr,
       statuses: effectiveStatuses,
       upcomingOnly,
+      reference: sanitizedReference,
+      workspaceId: filters.workspaceId || null,
     },
     total: bookings.length,
     bookings,
