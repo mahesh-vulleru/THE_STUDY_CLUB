@@ -6,7 +6,9 @@ import * as studentController from './student.controller';
 import {
   autoRenewSchema,
   bookingIdParamSchema,
+  bookRequestIdParamSchema,
   createBookingSchema,
+  createBookRequestSchema,
   createInviteSchema,
   createLostFoundSchema,
   createReviewSchema,
@@ -105,5 +107,9 @@ router.patch('/invites/:id/respond', validate(respondInviteSchema), studentContr
 router.get('/lost-found', studentController.getLostFound);
 router.post('/lost-found', validate(createLostFoundSchema), studentController.createLostFound);
 router.patch('/lost-found/:id/resolve', validate(lostFoundIdParamSchema), studentController.resolveLostFound);
+
+router.get('/library/requests', studentController.getBookRequests);
+router.post('/library/requests', validate(createBookRequestSchema), studentController.createBookRequest);
+router.delete('/library/requests/:id', validate(bookRequestIdParamSchema), studentController.cancelBookRequest);
 
 export default router;

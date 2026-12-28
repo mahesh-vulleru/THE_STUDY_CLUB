@@ -2,6 +2,7 @@ import apiClient from '../../services/api';
 import { UserProfile } from '../../services/authService';
 import {
   BookingInvitesResponse,
+  BookRequestItem,
   CreateBookingPayload,
   CreateSubscriptionPayload,
   CreateSubscriptionResponse,
@@ -401,5 +402,25 @@ export const studentService = {
 
   async resolveLostFound(id: string): Promise<void> {
     await apiClient.patch(`/student/lost-found/${id}/resolve`);
+  },
+
+  async getBookRequests(): Promise<BookRequestItem[]> {
+    const res = await apiClient.get<ApiEnvelope<{ requests: BookRequestItem[] }>>(
+      '/student/library/requests'
+    );
+    return res.data.data.requests;
+  },
+
+  async createBookRequest(payload: {
+    title: string;
+    author?: string;
+    category?: string;
+    notes?: string;
+  }): Promise<void> {
+    await apiClient.post('/student/library/requests', payload);
+  },
+
+  async cancelBookRequest(id: string): Promise<void> {
+    await apiClient.delete(`/student/library/requests/${id}`);
   },
 };

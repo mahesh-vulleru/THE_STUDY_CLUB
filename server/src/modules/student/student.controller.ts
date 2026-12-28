@@ -593,3 +593,33 @@ export const resolveLostFound = async (req: AuthRequest, res: Response, next: Ne
     next(err);
   }
 };
+
+export const getBookRequests = async (req: AuthRequest, res: Response, next: NextFunction) => {
+  try {
+    if (!req.user?.id) return next(new AppError('Authentication required.', 401));
+    const requests = await studentService.getStudentBookRequests(req.user.id);
+    return sendSuccess(res, 200, 'Book requests fetched.', { requests });
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const createBookRequest = async (req: AuthRequest, res: Response, next: NextFunction) => {
+  try {
+    if (!req.user?.id) return next(new AppError('Authentication required.', 401));
+    const request = await studentService.createStudentBookRequest(req.user.id, req.body);
+    return sendSuccess(res, 201, 'Book request submitted.', { request });
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const cancelBookRequest = async (req: AuthRequest, res: Response, next: NextFunction) => {
+  try {
+    if (!req.user?.id) return next(new AppError('Authentication required.', 401));
+    const request = await studentService.cancelStudentBookRequest(req.user.id, req.params.id);
+    return sendSuccess(res, 200, 'Book request cancelled.', { request });
+  } catch (err) {
+    next(err);
+  }
+};
