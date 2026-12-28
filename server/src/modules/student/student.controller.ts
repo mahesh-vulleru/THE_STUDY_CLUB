@@ -247,3 +247,13 @@ export const cancelEventRsvp = async (req: AuthRequest, res: Response, next: Nex
     next(err);
   }
 };
+
+export const getDigitalPass = async (req: AuthRequest, res: Response, next: NextFunction) => {
+  try {
+    if (!req.user?.id) return next(new AppError('Authentication required.', 401));
+    const pass = await studentService.getStudentDigitalPass(req.user.id);
+    return sendSuccess(res, 200, 'Digital pass generated successfully.', { pass });
+  } catch (err) {
+    next(err);
+  }
+};

@@ -46,4 +46,6 @@ router.get('/events', studentController.getEvents);
 router.post('/events/:id/rsvp', validate(eventIdParamSchema), studentController.rsvpEvent);
 router.delete('/events/:id/rsvp', validate(eventIdParamSchema), studentController.cancelEventRsvp);
 
+router.get('/pass', studentController.getDigitalPass);
+
 export default router;

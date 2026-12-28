@@ -7,6 +7,7 @@ import {
   SeatAvailabilityResponse,
   StudentAttendanceResponse,
   StudentBookingItem,
+  StudentDigitalPass,
   StudentEventItem,
   StudentMembershipResponse,
   StudentNotificationsResponse,
@@ -180,5 +181,10 @@ export const studentService = {
       `/student/events/${id}/rsvp`
     );
     return res.data.data.rsvp;
+  },
+
+  async getDigitalPass(): Promise<StudentDigitalPass> {
+    const res = await apiClient.get<ApiEnvelope<{ pass: StudentDigitalPass }>>('/student/pass');
+    return res.data.data.pass;
   },
 };
