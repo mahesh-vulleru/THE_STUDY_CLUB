@@ -3,7 +3,10 @@ import { ROLES } from '../../constants/roles';
 import { authenticate, authorize } from '../../middleware/authMiddleware';
 import { validate } from '../../middleware/validate';
 import * as operationsController from './operationsController';
-import { operationsBookingsQuerySchema } from './operationsValidator';
+import {
+  operationsBookingsQuerySchema,
+  operationsTodayQuerySchema,
+} from './operationsValidator';
 
 const router = Router();
 
@@ -12,7 +15,11 @@ router.use(
   authorize(ROLES.STAFF, ROLES.MANAGER, ROLES.ADMIN, ROLES.SUPER_ADMIN)
 );
 
-router.get('/today', operationsController.getTodayOverview);
+router.get(
+  '/today',
+  validate(operationsTodayQuerySchema),
+  operationsController.getTodayOverview
+);
 router.get(
   '/bookings',
   validate(operationsBookingsQuerySchema),

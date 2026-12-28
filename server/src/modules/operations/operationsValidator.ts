@@ -2,6 +2,22 @@ import { z } from 'zod';
 import { BOOKING_STATUS } from '../../constants/statuses';
 
 const validStatuses = Object.values(BOOKING_STATUS) as [string, ...string[]];
+const validArrivalFilters = ['ALL', 'EXPECTED', 'ARRIVED', 'NO_SHOW'] as const;
+
+export const operationsTodayQuerySchema = z.object({
+  query: z.object({
+    arrivalStatus: z
+      .string()
+      .trim()
+      .refine(
+        (val) => (validArrivalFilters as readonly string[]).includes(val.toUpperCase()),
+        {
+          message: `arrivalStatus must be one of: ${validArrivalFilters.join(', ')}`,
+        }
+      )
+      .optional(),
+  }),
+});
 
 export const operationsBookingsQuerySchema = z.object({
   query: z.object({

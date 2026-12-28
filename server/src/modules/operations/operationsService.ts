@@ -1,7 +1,9 @@
+import { AuditLog } from '../../models/AuditLog';
 import { Booking } from '../../models/Booking';
 import { Seat } from '../../models/Seat';
 import { Space } from '../../models/Space';
-import { BOOKING_STATUS, SEAT_STATUS } from '../../constants/statuses';
+import { Subscription } from '../../models/Subscription';
+import { BOOKING_STATUS, SEAT_STATUS, SUBSCRIPTION_STATUS } from '../../constants/statuses';
 
 export interface OperationsSummary {
   todayTotalBookings: number;
@@ -68,15 +70,48 @@ export interface OperationsBookingsResult {
   bookings: OperationalBookingItem[];
 }
 
+export type ArrivalStatus = 'EXPECTED' | 'ARRIVED' | 'NO_SHOW';
+export type ArrivalFilter = 'ALL' | ArrivalStatus;
+
+export interface StudentArrivalItem {
+  id: string;
+  bookingReference: string;
+  studentName: string;
+  membershipId: string | null;
+  seatNumber: string | null;
+  workspace: string;
+  expectedArrivalTime: string;
+  actualArrivalTime: string | null;
+  arrivalStatus: ArrivalStatus;
+  bookingStatus: string;
+}
+
+export interface TodayArrivalsOverview {
+  filter: ArrivalFilter;
+  counts: {
+    totalExpected: number;
+    arrived: number;
+    pending: number;
+    noShow: number;
+  };
+  items: StudentArrivalItem[];
+}
+
+export interface TodayOperationsFilters {
+  arrivalStatus?: ArrivalFilter;
+}
+
 export interface TodayOperationsOverview {
   date: string;
   lastUpdatedAt: string;
   summary: OperationsSummary;
   spaces: SpaceOperationsOverview[];
   upcomingSchedule: UpcomingBookingItem[];
+  arrivals: TodayArrivalsOverview;
 }
 
 interface PopulatedName {
+  _id?: { toString(): string };
   fullName?: string;
   name?: string;
   floor?: string;
@@ -101,8 +136,20 @@ const formatYmdLocal = (date: Date): string => {
 };
 
 const formatBookingReference = (id: string): string => `BK-${id.slice(-6).toUpperCase()}`;
+const formatMembershipId = (id: string): string => `MEM-${id.slice(-6).toUpperCase()}`;
+
+const mapBookingStatusToArrivalStatus = (status: string): ArrivalStatus => {
+  if (status === BOOKING_STATUS.CHECKED_IN || status === BOOKING_STATUS.COMPLETED) {
+    return 'ARRIVED';
+  }
+  if (status === BOOKING_STATUS.NO_SHOW) {
+    return 'NO_SHOW';
+  }
+  return 'EXPECTED';
+};
 
 export const getTodayOperationsOverview = async (
+  filters: TodayOperationsFilters = {},
   referenceDate?: Date
 ): Promise<TodayOperationsOverview> => {
   const now = referenceDate ? new Date(referenceDate) : new Date();
@@ -119,7 +166,11 @@ export const getTodayOperationsOverview = async (
         endTime: { $gt: startOfToday },
         status: { $ne: BOOKING_STATUS.CANCELLED },
       })
-        .select('_id space seat status startTime endTime')
+        .sort({ startTime: 1, createdAt: 1 })
+        .select('_id user space seat status startTime endTime updatedAt')
+        .populate('user', 'fullName')
+        .populate('space', 'name')
+        .populate('seat', 'seatCode')
         .lean(),
       Booking.countDocuments({
         status: BOOKING_STATUS.CONFIRMED,
@@ -148,11 +199,63 @@ export const getTodayOperationsOverview = async (
     ]);
 
   const activeSpaceIds = activeSpaces.map((space) => space._id);
-  const seats = activeSpaceIds.length
-    ? await Seat.find({ space: { $in: activeSpaceIds } })
-        .select('_id space status')
-        .lean()
-    : [];
+  const todayUserIds = Array.from(
+    new Set(
+      todayBookings
+        .map((booking) => {
+          const userDoc = booking.user as unknown as PopulatedName | undefined;
+          return userDoc?._id?.toString();
+        })
+        .filter((id): id is string => Boolean(id))
+    )
+  );
+  const arrivedBookingIds = todayBookings
+    .filter(
+      (booking) =>
+        booking.status === BOOKING_STATUS.CHECKED_IN ||
+        booking.status === BOOKING_STATUS.COMPLETED
+    )
+    .map((booking) => booking._id.toString());
+
+  const [seats, subscriptions, checkInLogs] = await Promise.all([
+    activeSpaceIds.length
+      ? Seat.find({ space: { $in: activeSpaceIds } })
+          .select('_id space status')
+          .lean()
+      : Promise.resolve([]),
+    todayUserIds.length
+      ? Subscription.find({ user: { $in: todayUserIds } })
+          .sort({ endDate: -1 })
+          .select('_id user status')
+          .lean()
+      : Promise.resolve([]),
+    arrivedBookingIds.length
+      ? AuditLog.find({
+          resource: 'Booking',
+          resourceId: { $in: arrivedBookingIds },
+          action: /check.?in/i,
+        })
+          .sort({ createdAt: -1 })
+          .select('resourceId createdAt')
+          .lean()
+      : Promise.resolve([]),
+  ]);
+
+  const membershipByUserId = new Map<string, string>();
+  for (const sub of subscriptions) {
+    const userId = sub.user.toString();
+    const existing = membershipByUserId.get(userId);
+    if (!existing || sub.status === SUBSCRIPTION_STATUS.ACTIVE) {
+      membershipByUserId.set(userId, formatMembershipId(sub._id.toString()));
+    }
+  }
+
+  const checkInTimeByBookingId = new Map<string, string>();
+  for (const log of checkInLogs) {
+    if (log.resourceId && !checkInTimeByBookingId.has(log.resourceId)) {
+      checkInTimeByBookingId.set(log.resourceId, new Date(log.createdAt).toISOString());
+    }
+  }
 
   const spaceOverviews: SpaceOperationsOverview[] = activeSpaces.map((space) => {
     const spaceId = space._id.toString();
@@ -264,6 +367,45 @@ export const getTodayOperationsOverview = async (
     };
   });
 
+  const allArrivalItems: StudentArrivalItem[] = todayBookings.map((booking) => {
+    const id = booking._id.toString();
+    const userDoc = booking.user as unknown as PopulatedName | undefined;
+    const spaceDoc = booking.space as unknown as PopulatedName | undefined;
+    const seatDoc = booking.seat as unknown as PopulatedName | undefined;
+    const userId = userDoc?._id?.toString();
+    const arrivalStatus = mapBookingStatusToArrivalStatus(booking.status);
+
+    let actualArrivalTime: string | null = null;
+    if (arrivalStatus === 'ARRIVED') {
+      actualArrivalTime =
+        checkInTimeByBookingId.get(id) ||
+        (booking.updatedAt ? new Date(booking.updatedAt).toISOString() : null);
+    }
+
+    return {
+      id,
+      bookingReference: formatBookingReference(id),
+      studentName: userDoc?.fullName || 'Student',
+      membershipId: userId ? membershipByUserId.get(userId) || null : null,
+      seatNumber: seatDoc?.seatCode || null,
+      workspace: spaceDoc?.name || 'Study Space',
+      expectedArrivalTime: new Date(booking.startTime).toISOString(),
+      actualArrivalTime,
+      arrivalStatus,
+      bookingStatus: booking.status,
+    };
+  });
+
+  const arrivalFilter: ArrivalFilter = filters.arrivalStatus || 'ALL';
+  const filteredArrivals =
+    arrivalFilter === 'ALL'
+      ? allArrivalItems
+      : allArrivalItems.filter((item) => item.arrivalStatus === arrivalFilter);
+
+  const arrivedCount = allArrivalItems.filter((item) => item.arrivalStatus === 'ARRIVED').length;
+  const pendingCount = allArrivalItems.filter((item) => item.arrivalStatus === 'EXPECTED').length;
+  const noShowCount = allArrivalItems.filter((item) => item.arrivalStatus === 'NO_SHOW').length;
+
   return {
     date: startOfToday.toISOString(),
     lastUpdatedAt: now.toISOString(),
@@ -280,6 +422,16 @@ export const getTodayOperationsOverview = async (
     },
     spaces: spaceOverviews,
     upcomingSchedule,
+    arrivals: {
+      filter: arrivalFilter,
+      counts: {
+        totalExpected: allArrivalItems.length,
+        arrived: arrivedCount,
+        pending: pendingCount,
+        noShow: noShowCount,
+      },
+      items: filteredArrivals,
+    },
   };
 };
 
