@@ -10,6 +10,7 @@ import {
   StudentBookingItem,
   StudentDigitalPass,
   StudentEventItem,
+  StudentInsights,
   StudentMembershipResponse,
   StudentNotificationsResponse,
   StudentOverview,
@@ -226,5 +227,10 @@ export const studentService = {
 
   async leaveWaitlist(id: string): Promise<void> {
     await apiClient.delete(`/student/waitlist/${id}`);
+  },
+
+  async getInsights(): Promise<StudentInsights> {
+    const res = await apiClient.get<ApiEnvelope<{ insights: StudentInsights }>>('/student/insights');
+    return res.data.data.insights;
   },
 };

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Bell, CalendarCheck, CheckCheck, Clock } from 'lucide-react';
+import { Bell, CalendarCheck, CheckCheck, Clock, Flame } from 'lucide-react';
 import { Card } from '../../../components/ui/Card';
 import { Badge } from '../../../components/ui/Badge';
 import { Button } from '../../../components/ui/Button';
@@ -9,6 +9,7 @@ import { ErrorState } from '../../../components/ui/ErrorState';
 import { studentService } from '../studentService';
 import {
   StudentAttendanceResponse,
+  StudentInsights,
   StudentNotificationsResponse,
 } from '../types';
 
@@ -43,6 +44,7 @@ export const AttendanceNotificationsTab: React.FC<{ onChanged?: () => void }> = 
 }) => {
   const [attendance, setAttendance] = useState<StudentAttendanceResponse | null>(null);
   const [notifData, setNotifData] = useState<StudentNotificationsResponse | null>(null);
+  const [insights, setInsights] = useState<StudentInsights | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -52,12 +54,14 @@ export const AttendanceNotificationsTab: React.FC<{ onChanged?: () => void }> = 
     setIsLoading(true);
     setError(null);
     try {
-      const [att, notif] = await Promise.all([
+      const [att, notif, ins] = await Promise.all([
         studentService.getAttendance(),
         studentService.getNotifications(),
+        studentService.getInsights(),
       ]);
       setAttendance(att);
       setNotifData(notif);
+      setInsights(ins);
     } catch (err: unknown) {
       setError(
         (err as { response?: { data?: { message?: string } } })?.response?.data?.message ||
@@ -163,6 +167,49 @@ export const AttendanceNotificationsTab: React.FC<{ onChanged?: () => void }> = 
           </p>
         </Card>
       </div>
+
+      {/* Study Streak & Weekly Focus Chart */}
+      {insights && (
+        <Card>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <Flame className="h-5 w-5 text-[#B89550]" />
+              <h3 className="font-serif text-xl font-bold text-[#17251D]">
+                Study Streak &amp; Focus Insights
+              </h3>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Badge variant="gold">{insights.currentStreak}d current streak</Badge>
+              <Badge variant="forest">{insights.longestStreak}d best</Badge>
+              {insights.peakSlot && <Badge variant="success">Peak: {insights.peakSlot}</Badge>}
+            </div>
+          </div>
+
+          <div className="mt-5 flex h-32 items-end gap-2 sm:gap-4">
+            {(() => {
+              const maxH = Math.max(1, ...insights.weeklySeries.map((d) => d.hours));
+              return insights.weeklySeries.map((day) => {
+                const pct = Math.round((day.hours / maxH) * 100);
+                return (
+                  <div key={day.date} className="flex flex-1 flex-col items-center gap-1">
+                    <span className="text-[10px] font-semibold text-stone-600">{day.hours}h</span>
+                    <div className="flex h-20 w-full items-end rounded-md bg-stone-100 p-0.5">
+                      <div
+                        className="w-full rounded bg-[#26382B] transition-all"
+                        style={{ height: `${Math.max(day.hours > 0 ? 12 : 2, pct)}%` }}
+                      />
+                    </div>
+                    <span className="text-[10px] text-stone-500">{day.label}</span>
+                  </div>
+                );
+              });
+            })()}
+          </div>
+          <p className="mt-3 text-xs text-stone-500">
+            Last 30 days: {insights.hoursLast30d}h · Last 90 days: {insights.sessionsLast90d} sessions
+          </p>
+        </Card>
+      )}
 
       {/* Notifications */}
       <Card>
