@@ -178,6 +178,19 @@ export const CafeIncomingOrdersPage: React.FC = () => {
   const orders = data?.orders ?? [];
   const newCount = data?.newCount ?? 0;
 
+  const summary = orders.reduce(
+    (acc, order) => {
+      acc.total += 1;
+      if (order.status === 'COMPLETED' || order.status === 'DELIVERED') {
+        acc.completed += 1;
+        acc.revenue += order.totalAmount || 0;
+      }
+      if (order.status === 'REJECTED') acc.rejected += 1;
+      return acc;
+    },
+    { total: 0, completed: 0, rejected: 0, revenue: 0 }
+  );
+
   return (
     <DashboardShell title="Incoming Orders" roleLabel="Café Operations" navItems={cafeNav}>
       <div className="space-y-6">
@@ -290,6 +303,27 @@ export const CafeIncomingOrdersPage: React.FC = () => {
                 : 'New student café orders will appear here automatically.'
             }
           />
+        )}
+
+        {!isLoading && !isError && orders.length > 0 && (
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <Card className="p-3.5">
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-stone-500">Shown Orders</p>
+              <p className="mt-1 font-serif text-xl font-bold text-[#17251D]">{summary.total}</p>
+            </Card>
+            <Card className="p-3.5">
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-stone-500">Completed</p>
+              <p className="mt-1 font-serif text-xl font-bold text-emerald-700">{summary.completed}</p>
+            </Card>
+            <Card className="p-3.5">
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-stone-500">Rejected</p>
+              <p className="mt-1 font-serif text-xl font-bold text-red-700">{summary.rejected}</p>
+            </Card>
+            <Card className="p-3.5">
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-stone-500">Completed Revenue</p>
+              <p className="mt-1 font-serif text-xl font-bold text-[#17251D]">{formatCurrency(summary.revenue)}</p>
+            </Card>
+          </div>
         )}
 
         {!isLoading && !isError && orders.length > 0 && (
