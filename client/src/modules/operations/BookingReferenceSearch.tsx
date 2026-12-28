@@ -1,12 +1,12 @@
 import React, { useState } from 'react';
-import { Search, X } from 'lucide-react';
+import { Search } from 'lucide-react';
 import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
 import { Card } from '../../components/ui/Card';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { ErrorState } from '../../components/ui/ErrorState';
-import { Input } from '../../components/ui/Input';
 import { Skeleton } from '../../components/ui/Skeleton';
+import { OperationsSearchBar } from './OperationsSearchBar';
 import { useBookingSearch } from './useBookingSearch';
 
 interface ApiErrorShape {
@@ -115,42 +115,21 @@ export const BookingReferenceSearch: React.FC = () => {
         </p>
       </div>
 
-      <form onSubmit={handleSearch} className="flex flex-col gap-3 sm:flex-row sm:items-start">
-        <div className="flex-1">
-          <Input
-            aria-label="Booking reference"
-            placeholder="Enter booking reference (e.g. BK-1A2B3C)"
-            value={inputValue}
-            maxLength={40}
-            error={validationError}
-            onChange={(e) => {
-              setInputValue(e.target.value);
-              if (validationError) setValidationError(undefined);
-            }}
-          />
-        </div>
-        <div className="flex shrink-0 items-center gap-2">
-          <Button
-            type="submit"
-            size="md"
-            isLoading={isFetching && Boolean(submittedReference)}
-            disabled={isFetching && Boolean(submittedReference)}
-          >
-            <Search className="h-4 w-4" />
-            <span>Search</span>
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            size="md"
-            onClick={handleClear}
-            disabled={!inputValue && !submittedReference && !validationError}
-          >
-            <X className="h-4 w-4" />
-            <span>Clear</span>
-          </Button>
-        </div>
-      </form>
+      <OperationsSearchBar
+        value={inputValue}
+        onChange={(nextValue) => {
+          setInputValue(nextValue);
+          if (validationError) setValidationError(undefined);
+        }}
+        onSubmit={handleSearch}
+        onClear={handleClear}
+        ariaLabel="Booking reference"
+        placeholder="Enter booking reference (e.g. BK-1A2B3C)"
+        error={validationError}
+        maxLength={40}
+        isSearching={isFetching && Boolean(submittedReference)}
+        canClear={Boolean(inputValue || submittedReference || validationError)}
+      />
 
       {submittedReference && (
         <div className="mt-5">

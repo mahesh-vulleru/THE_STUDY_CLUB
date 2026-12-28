@@ -177,3 +177,54 @@ export const fetchOperationsOccupancy = async (): Promise<OperationsOccupancyDat
   );
   return response.data.data;
 };
+
+export interface MemberBookingSummary {
+  id: string;
+  bookingReference: string;
+  workspace: string;
+  seatNumber: string | null;
+  startTime: string;
+  endTime: string;
+  status: string;
+}
+
+export interface MemberSearchItem {
+  id: string;
+  studentName: string;
+  email: string;
+  membershipId: string | null;
+  membershipPlan: string | null;
+  membershipStatus: string | null;
+  validUntil: string | null;
+  bookings: MemberBookingSummary[];
+}
+
+export interface OperationsMembersParams {
+  q?: string;
+  page?: number;
+  limit?: number;
+}
+
+export interface OperationsMembersData {
+  lastUpdatedAt: string;
+  query: string | null;
+  pagination: {
+    page: number;
+    limit: number;
+    total: number;
+    totalPages: number;
+    hasNextPage: boolean;
+    hasPrevPage: boolean;
+  };
+  members: MemberSearchItem[];
+}
+
+export const fetchOperationsMembers = async (
+  params: OperationsMembersParams = {}
+): Promise<OperationsMembersData> => {
+  const response = await apiClient.get<ApiEnvelope<OperationsMembersData>>(
+    '/operations/members',
+    { params }
+  );
+  return response.data.data;
+};
