@@ -19,6 +19,7 @@ import {
   StudentReviewItem,
   StudentSpace,
   StudentSubscriptionItem,
+  SupportTicketItem,
   UpdateProfilePayload,
   WaitlistEntryItem,
 } from './types';
@@ -256,5 +257,29 @@ export const studentService = {
 
   async deleteReview(id: string): Promise<void> {
     await apiClient.delete(`/student/reviews/${id}`);
+  },
+
+  async getTickets(): Promise<SupportTicketItem[]> {
+    const res = await apiClient.get<ApiEnvelope<{ tickets: SupportTicketItem[] }>>(
+      '/student/tickets'
+    );
+    return res.data.data.tickets;
+  },
+
+  async createTicket(payload: {
+    category: 'PAYMENT' | 'BOOKING' | 'MEMBERSHIP' | 'FACILITY' | 'OTHER';
+    subject: string;
+    message: string;
+    paymentRef?: string;
+  }): Promise<SupportTicketItem> {
+    const res = await apiClient.post<ApiEnvelope<{ ticket: SupportTicketItem }>>(
+      '/student/tickets',
+      payload
+    );
+    return res.data.data.ticket;
+  },
+
+  async closeTicket(id: string): Promise<void> {
+    await apiClient.patch(`/student/tickets/${id}/close`);
   },
 };

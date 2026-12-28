@@ -8,6 +8,7 @@ import {
   createBookingSchema,
   createReviewSchema,
   createSubscriptionSchema,
+  createTicketSchema,
   createWaitlistSchema,
   eventIdParamSchema,
   notificationIdParamSchema,
@@ -16,6 +17,7 @@ import {
   reviewIdParamSchema,
   seatAvailabilitySchema,
   seatIdParamSchema,
+  ticketIdParamSchema,
   waitlistIdParamSchema,
 } from './student.validator';
 
@@ -66,5 +68,9 @@ router.get('/insights', studentController.getStudyInsights);
 router.get('/reviews', studentController.getReviews);
 router.post('/reviews', validate(createReviewSchema), studentController.createReview);
 router.delete('/reviews/:id', validate(reviewIdParamSchema), studentController.deleteReview);
+
+router.get('/tickets', studentController.getTickets);
+router.post('/tickets', validate(createTicketSchema), studentController.createTicket);
+router.patch('/tickets/:id/close', validate(ticketIdParamSchema), studentController.closeTicket);
 
 export default router;

@@ -315,3 +315,14 @@ export interface StudentReviewItem {
   isApproved: boolean;
   createdAt: string;
 }
+
+export interface SupportTicketItem {
+  id: string;
+  reference: string;
+  category: 'PAYMENT' | 'BOOKING' | 'MEMBERSHIP' | 'FACILITY' | 'OTHER';
+  subject: string;
+  message: string;
+  paymentRef: string | null;
+  status: 'OPEN' | 'IN_PROGRESS' | 'RESOLVED' | 'CLOSED';
+  createdAt: string;
+}

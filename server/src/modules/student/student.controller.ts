@@ -365,3 +365,38 @@ export const deleteReview = async (req: AuthRequest, res: Response, next: NextFu
     next(err);
   }
 };
+
+export const getTickets = async (req: AuthRequest, res: Response, next: NextFunction) => {
+  try {
+    if (!req.user?.id) return next(new AppError('Authentication required.', 401));
+    const tickets = await studentService.getSupportTickets(req.user.id);
+    return sendSuccess(res, 200, 'Support tickets fetched successfully.', { tickets });
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const createTicket = async (req: AuthRequest, res: Response, next: NextFunction) => {
+  try {
+    if (!req.user?.id) return next(new AppError('Authentication required.', 401));
+    const ticket = await studentService.createSupportTicket(req.user.id, {
+      category: req.body.category,
+      subject: req.body.subject,
+      message: req.body.message,
+      paymentRef: req.body.paymentRef,
+    });
+    return sendSuccess(res, 201, 'Support ticket created.', { ticket });
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const closeTicket = async (req: AuthRequest, res: Response, next: NextFunction) => {
+  try {
+    if (!req.user?.id) return next(new AppError('Authentication required.', 401));
+    const ticket = await studentService.closeSupportTicket(req.user.id, req.params.id);
+    return sendSuccess(res, 200, 'Support ticket closed.', { ticket });
+  } catch (err) {
+    next(err);
+  }
+};

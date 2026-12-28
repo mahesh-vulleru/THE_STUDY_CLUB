@@ -97,3 +97,18 @@ export const reviewIdParamSchema = z.object({
     id: z.string().regex(objectIdRegex, 'Invalid review ID'),
   }),
 });
+
+export const createTicketSchema = z.object({
+  body: z.object({
+    category: z.enum(['PAYMENT', 'BOOKING', 'MEMBERSHIP', 'FACILITY', 'OTHER']).default('PAYMENT'),
+    subject: z.string().trim().min(3).max(140),
+    message: z.string().trim().min(5).max(1500),
+    paymentRef: z.string().trim().max(80).optional(),
+  }),
+});
+
+export const ticketIdParamSchema = z.object({
+  params: z.object({
+    id: z.string().regex(objectIdRegex, 'Invalid ticket ID'),
+  }),
+});
