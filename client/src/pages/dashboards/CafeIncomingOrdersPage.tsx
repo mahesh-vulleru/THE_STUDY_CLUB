@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   BellRing,
+  Check,
   ClipboardList,
   Coffee,
   Eye,
@@ -10,6 +11,7 @@ import {
   Search,
   Tags,
   UtensilsCrossed,
+  XCircle,
 } from 'lucide-react';
 import { DashboardShell, NavItem } from '../../components/layout/DashboardShell';
 import { Badge } from '../../components/ui/Badge';
@@ -30,10 +32,20 @@ const cafeNav: NavItem[] = [
 
 const STATUS_TABS: Array<{ key: CafeOrderStatus | 'ALL'; label: string }> = [
   { key: 'NEW', label: 'New' },
+  { key: 'ACCEPTED', label: 'Accepted' },
+  { key: 'REJECTED', label: 'Rejected' },
   { key: 'ACTIVE', label: 'Active' },
   { key: 'COMPLETED', label: 'Completed' },
   { key: 'ALL', label: 'All' },
 ];
+
+function extractErrorMessage(err: unknown, fallback: string): string {
+  if (err && typeof err === 'object' && 'response' in err) {
+    const msg = (err as { response?: { data?: { message?: string } } }).response?.data?.message;
+    if (msg) return msg;
+  }
+  return err instanceof Error ? err.message : fallback;
+}
 
 function formatCurrency(amount: number, currency = 'INR'): string {
   return new Intl.NumberFormat('en-IN', {
@@ -58,19 +70,27 @@ function getStatusVariant(status: CafeOrderStatus): 'gold' | 'forest' | 'success
   switch (status) {
     case 'NEW':
       return 'gold';
+    case 'ACCEPTED':
     case 'ACTIVE':
       return 'forest';
     case 'COMPLETED':
       return 'success';
+    case 'REJECTED':
     case 'CANCELLED':
       return 'danger';
   }
 }
 
 export const CafeIncomingOrdersPage: React.FC = () => {
+  const queryClient = useQueryClient();
   const [statusTab, setStatusTab] = useState<CafeOrderStatus | 'ALL'>('ALL');
   const [search, setSearch] = useState('');
   const [selectedOrder, setSelectedOrder] = useState<CafeOrder | null>(null);
+  const [acceptTarget, setAcceptTarget] = useState<CafeOrder | null>(null);
+  const [rejectTarget, setRejectTarget] = useState<CafeOrder | null>(null);
+  const [rejectionReason, setRejectionReason] = useState('');
+  const [actionError, setActionError] = useState('');
+  const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   const { data, isLoading, isFetching, isError, error, refetch } = useQuery({
     queryKey: ['cafe-incoming-orders', statusTab, search],
@@ -78,6 +98,47 @@ export const CafeIncomingOrdersPage: React.FC = () => {
     refetchInterval: 15_000,
     staleTime: 10_000,
   });
+
+  const invalidate = () => {
+    queryClient.invalidateQueries({ queryKey: ['cafe-incoming-orders'] });
+    queryClient.invalidateQueries({ queryKey: ['cafe-overview'] });
+  };
+
+  const acceptMutation = useMutation({
+    mutationFn: (id: string) => cafeOrderService.accept(id),
+    onSuccess: (order) => {
+      setFeedback({ type: 'success', text: `Order #${order.orderNumber} accepted.` });
+      setAcceptTarget(null);
+      setActionError('');
+      invalidate();
+    },
+    onError: (err) => setActionError(extractErrorMessage(err, 'Failed to accept order.')),
+  });
+
+  const rejectMutation = useMutation({
+    mutationFn: ({ id, reason }: { id: string; reason: string }) =>
+      cafeOrderService.reject(id, reason),
+    onSuccess: (order) => {
+      setFeedback({ type: 'success', text: `Order #${order.orderNumber} rejected.` });
+      setRejectTarget(null);
+      setRejectionReason('');
+      setActionError('');
+      invalidate();
+    },
+    onError: (err) => setActionError(extractErrorMessage(err, 'Failed to reject order.')),
+  });
+
+  const handleConfirmReject = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!rejectTarget) return;
+    const trimmed = rejectionReason.trim();
+    if (trimmed.length < 3) {
+      setActionError('Please enter a rejection reason (at least 3 characters).');
+      return;
+    }
+    setActionError('');
+    rejectMutation.mutate({ id: rejectTarget._id, reason: trimmed });
+  };
 
   const orders = data?.orders ?? [];
   const newCount = data?.newCount ?? 0;
@@ -113,7 +174,23 @@ export const CafeIncomingOrdersPage: React.FC = () => {
           </Button>
         </div>
 
-        <Card className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        {feedback && (
+          <div
+            className={`flex items-center justify-between rounded-lg border px-4 py-3 text-sm ${
+              feedback.type === 'success'
+                ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                : 'border-red-200 bg-red-50 text-red-700'
+            }`}
+            role="status"
+          >
+            <span>{feedback.text}</span>
+            <button type="button" onClick={() => setFeedback(null)} className="text-xs font-semibold underline">
+              Dismiss
+            </button>
+          </div>
+        )}
+
+        <Card className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex flex-wrap gap-2" role="tablist" aria-label="Order status tabs">
             {STATUS_TABS.map((tab) => (
               <button
@@ -122,7 +199,7 @@ export const CafeIncomingOrdersPage: React.FC = () => {
                 role="tab"
                 aria-selected={statusTab === tab.key}
                 onClick={() => setStatusTab(tab.key)}
-                className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+                className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
                   statusTab === tab.key
                     ? 'bg-[#17251D] text-[#F5F0E6]'
                     : 'bg-stone-100 text-stone-600 hover:bg-stone-200'
@@ -134,7 +211,7 @@ export const CafeIncomingOrdersPage: React.FC = () => {
             ))}
           </div>
 
-          <div className="relative w-full sm:w-72">
+          <div className="relative w-full lg:w-72">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-400" />
             <input
               type="search"
@@ -189,7 +266,7 @@ export const CafeIncomingOrdersPage: React.FC = () => {
                   key={order._id}
                   className={isNew ? 'border-2 border-[#B89550] bg-[#B89550]/5' : 'bg-white'}
                 >
-                  <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
                     <div className="space-y-1.5">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="font-mono text-sm font-bold text-[#17251D]">
@@ -214,13 +291,49 @@ export const CafeIncomingOrdersPage: React.FC = () => {
                           {order.deliveryLocation.type}: {order.deliveryLocation.label}
                         </span>
                         <span>{formatDateTime(order.createdAt)}</span>
+                        {order.handledBy && <span>Handled by {order.handledBy.fullName}</span>}
                       </div>
+                      {order.status === 'REJECTED' && order.rejectionReason && (
+                        <p className="text-xs font-medium text-red-700">
+                          Rejection reason: {order.rejectionReason}
+                        </p>
+                      )}
                     </div>
 
-                    <div className="flex items-center justify-between gap-4 sm:justify-end">
-                      <span className="font-serif text-xl font-bold text-[#17251D]">
+                    <div className="flex flex-wrap items-center gap-2 md:justify-end">
+                      <span className="mr-2 font-serif text-xl font-bold text-[#17251D]">
                         {formatCurrency(order.totalAmount, order.currency)}
                       </span>
+                      {isNew && (
+                        <>
+                          <Button
+                            type="button"
+                            size="sm"
+                            onClick={() => {
+                              setActionError('');
+                              setAcceptTarget(order);
+                            }}
+                            className="inline-flex items-center gap-1 bg-emerald-700 text-white hover:bg-emerald-800"
+                          >
+                            <Check className="h-3.5 w-3.5" />
+                            Accept
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => {
+                              setActionError('');
+                              setRejectionReason('');
+                              setRejectTarget(order);
+                            }}
+                            className="inline-flex items-center gap-1 text-red-700 hover:bg-red-50"
+                          >
+                            <XCircle className="h-3.5 w-3.5" />
+                            Reject
+                          </Button>
+                        </>
+                      )}
                       <Button
                         type="button"
                         variant="outline"
@@ -240,6 +353,72 @@ export const CafeIncomingOrdersPage: React.FC = () => {
         )}
       </div>
 
+      {/* Accept Confirmation Modal */}
+      <Modal
+        isOpen={Boolean(acceptTarget)}
+        onClose={() => setAcceptTarget(null)}
+        title="Accept Order"
+      >
+        <p className="text-sm text-stone-600">
+          Confirm accepting order{' '}
+          <span className="font-semibold text-[#17251D]">#{acceptTarget?.orderNumber}</span>? The
+          student will be notified immediately.
+        </p>
+        {actionError && <p className="mt-2 text-xs font-medium text-red-600">{actionError}</p>}
+        <div className="mt-5 flex justify-end gap-2">
+          <Button type="button" variant="outline" size="sm" onClick={() => setAcceptTarget(null)}>
+            Cancel
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            disabled={acceptMutation.isPending}
+            onClick={() => acceptTarget && acceptMutation.mutate(acceptTarget._id)}
+            className="bg-emerald-700 text-white hover:bg-emerald-800"
+          >
+            {acceptMutation.isPending ? 'Accepting...' : 'Confirm Accept'}
+          </Button>
+        </div>
+      </Modal>
+
+      {/* Reject Confirmation Modal */}
+      <Modal
+        isOpen={Boolean(rejectTarget)}
+        onClose={() => setRejectTarget(null)}
+        title="Reject Order"
+      >
+        <form onSubmit={handleConfirmReject} className="space-y-4">
+          <p className="text-sm text-stone-600">
+            Provide a reason for rejecting order{' '}
+            <span className="font-semibold text-[#17251D]">#{rejectTarget?.orderNumber}</span>.
+          </p>
+          <textarea
+            value={rejectionReason}
+            onChange={(e) => setRejectionReason(e.target.value)}
+            rows={3}
+            maxLength={300}
+            required
+            placeholder="e.g. Out of espresso beans, kitchen closing soon..."
+            className="w-full rounded-lg border border-stone-300 bg-white px-3.5 py-2.5 text-sm text-[#292B28] focus:border-[#26382B] focus:outline-none focus:ring-2 focus:ring-[#26382B]/20"
+          />
+          {actionError && <p className="text-xs font-medium text-red-600">{actionError}</p>}
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="outline" size="sm" onClick={() => setRejectTarget(null)}>
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              size="sm"
+              disabled={rejectMutation.isPending}
+              className="bg-red-700 text-white hover:bg-red-800"
+            >
+              {rejectMutation.isPending ? 'Rejecting...' : 'Confirm Reject'}
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Order Details Modal */}
       <Modal
         isOpen={Boolean(selectedOrder)}
         onClose={() => setSelectedOrder(null)}
@@ -259,6 +438,13 @@ export const CafeIncomingOrdersPage: React.FC = () => {
               </Badge>
             </div>
 
+            {selectedOrder.status === 'REJECTED' && selectedOrder.rejectionReason && (
+              <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-800">
+                <span className="font-semibold">Rejection Reason:</span>{' '}
+                {selectedOrder.rejectionReason}
+              </div>
+            )}
+
             <div className="rounded-lg border border-stone-200 bg-stone-50/70 p-3 text-xs text-stone-700">
               <p className="font-semibold text-[#17251D]">Delivery Location</p>
               <p className="mt-0.5">
@@ -267,6 +453,11 @@ export const CafeIncomingOrdersPage: React.FC = () => {
               <p className="mt-1 text-stone-500">
                 Placed: {formatDateTime(selectedOrder.createdAt)}
               </p>
+              {selectedOrder.handledBy && (
+                <p className="mt-1 text-stone-500">
+                  Handled by: {selectedOrder.handledBy.fullName}
+                </p>
+              )}
             </div>
 
             <div>
@@ -291,9 +482,20 @@ export const CafeIncomingOrdersPage: React.FC = () => {
               </div>
             </div>
 
-            {selectedOrder.notes && (
-              <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
-                <span className="font-semibold">Notes:</span> {selectedOrder.notes}
+            {selectedOrder.statusHistory && selectedOrder.statusHistory.length > 0 && (
+              <div>
+                <p className="mb-1.5 text-xs font-semibold uppercase tracking-wider text-stone-500">
+                  Status History
+                </p>
+                <ul className="space-y-1 text-xs text-stone-600">
+                  {selectedOrder.statusHistory.map((h, i) => (
+                    <li key={i}>
+                      <span className="font-semibold text-[#17251D]">{h.status}</span> ·{' '}
+                      {formatDateTime(h.changedAt)}
+                      {h.reason ? ` — ${h.reason}` : ''}
+                    </li>
+                  ))}
+                </ul>
               </div>
             )}
 

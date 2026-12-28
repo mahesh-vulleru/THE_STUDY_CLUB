@@ -1,6 +1,19 @@
 import mongoose, { Document, Schema, Types } from 'mongoose';
 
-export type CafeOrderStatus = 'NEW' | 'ACTIVE' | 'COMPLETED' | 'CANCELLED';
+export type CafeOrderStatus =
+  | 'NEW'
+  | 'ACCEPTED'
+  | 'REJECTED'
+  | 'ACTIVE'
+  | 'COMPLETED'
+  | 'CANCELLED';
+
+export interface ICafeOrderStatusHistory {
+  status: CafeOrderStatus;
+  changedBy?: Types.ObjectId;
+  reason?: string;
+  changedAt: Date;
+}
 
 export interface ICafeOrderItem {
   menuItem: Types.ObjectId;
@@ -21,6 +34,9 @@ export interface ICafeOrder extends Document {
   totalAmount: number;
   currency: string;
   status: CafeOrderStatus;
+  rejectionReason?: string;
+  handledBy?: Types.ObjectId;
+  statusHistory: ICafeOrderStatusHistory[];
   notes?: string;
   createdAt: Date;
   updatedAt: Date;
@@ -80,9 +96,37 @@ const cafeOrderSchema = new Schema<ICafeOrder>(
     },
     status: {
       type: String,
-      enum: ['NEW', 'ACTIVE', 'COMPLETED', 'CANCELLED'],
+      enum: ['NEW', 'ACCEPTED', 'REJECTED', 'ACTIVE', 'COMPLETED', 'CANCELLED'],
       default: 'NEW',
       index: true,
+    },
+    rejectionReason: {
+      type: String,
+      trim: true,
+      maxlength: 300,
+      default: '',
+    },
+    handledBy: {
+      type: Schema.Types.ObjectId,
+      ref: 'User',
+    },
+    statusHistory: {
+      type: [
+        new Schema<ICafeOrderStatusHistory>(
+          {
+            status: {
+              type: String,
+              enum: ['NEW', 'ACCEPTED', 'REJECTED', 'ACTIVE', 'COMPLETED', 'CANCELLED'],
+              required: true,
+            },
+            changedBy: { type: Schema.Types.ObjectId, ref: 'User' },
+            reason: { type: String, trim: true, maxlength: 300 },
+            changedAt: { type: Date, default: Date.now },
+          },
+          { _id: false }
+        ),
+      ],
+      default: [],
     },
     notes: {
       type: String,

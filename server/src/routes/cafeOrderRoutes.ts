@@ -1,9 +1,17 @@
 import { Router } from 'express';
 import { ROLES } from '../constants/roles';
-import { listIncomingCafeOrders } from '../controllers/cafeOrderController';
+import {
+  acceptCafeOrder,
+  listIncomingCafeOrders,
+  rejectCafeOrder,
+} from '../controllers/cafeOrderController';
 import { authenticate, authorize } from '../middleware/authMiddleware';
 import { validate } from '../middleware/validate';
-import { listCafeOrdersSchema } from '../validators/cafeOrderValidator';
+import {
+  acceptCafeOrderSchema,
+  listCafeOrdersSchema,
+  rejectCafeOrderSchema,
+} from '../validators/cafeOrderValidator';
 
 const router = Router();
 const CAFE_ROLES = [ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.MANAGER, ROLES.STAFF];
@@ -11,5 +19,7 @@ const CAFE_ROLES = [ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.MANAGER, ROLES.STAFF];
 router.use(authenticate, authorize(...CAFE_ROLES));
 
 router.get('/', validate(listCafeOrdersSchema), listIncomingCafeOrders);
+router.patch('/:id/accept', validate(acceptCafeOrderSchema), acceptCafeOrder);
+router.patch('/:id/reject', validate(rejectCafeOrderSchema), rejectCafeOrder);
 
 export default router;

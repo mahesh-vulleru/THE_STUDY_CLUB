@@ -1,6 +1,9 @@
-import { NextFunction, Request, Response } from 'express';
+import { NextFunction, Response } from 'express';
+import { AuthRequest } from '../middleware/authMiddleware';
 import { CafeOrder } from '../models/CafeOrder';
+import { Notification } from '../models/Notification';
 import { User } from '../models/User';
+import { AppError } from '../utils/AppError';
 import { sendSuccess } from '../utils/apiResponse';
 
 function escapeRegex(value: string): string {
@@ -8,7 +11,7 @@ function escapeRegex(value: string): string {
 }
 
 export const listIncomingCafeOrders = async (
-  req: Request,
+  req: AuthRequest,
   res: Response,
   next: NextFunction
 ) => {
@@ -19,7 +22,7 @@ export const listIncomingCafeOrders = async (
       page = '1',
       limit = '20',
     } = req.query as {
-      status?: 'NEW' | 'ACTIVE' | 'COMPLETED' | 'CANCELLED' | 'ALL';
+      status?: 'NEW' | 'ACCEPTED' | 'REJECTED' | 'ACTIVE' | 'COMPLETED' | 'CANCELLED' | 'ALL';
       search?: string;
       page?: string;
       limit?: string;
@@ -48,6 +51,7 @@ export const listIncomingCafeOrders = async (
     const [orders, total, newCount] = await Promise.all([
       CafeOrder.find(filter)
         .populate('student', 'fullName email')
+        .populate('handledBy', 'fullName role')
         .sort({ createdAt: -1 })
         .skip(skip)
         .limit(limitNum)
@@ -68,6 +72,102 @@ export const listIncomingCafeOrders = async (
         totalPages: Math.max(1, Math.ceil(total / limitNum)),
       }
     );
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const acceptCafeOrder = async (
+  req: AuthRequest,
+  res: Response,
+  next: NextFunction
+) => {
+  try {
+    const { id } = req.params;
+    const order = await CafeOrder.findById(id);
+    if (!order) {
+      return next(new AppError('Café order not found.', 404));
+    }
+
+    if (order.status !== 'NEW') {
+      return next(
+        new AppError(`Order cannot be accepted because its status is ${order.status}.`, 409)
+      );
+    }
+
+    order.status = 'ACCEPTED';
+    order.handledBy = req.user?.id as unknown as typeof order.handledBy;
+    order.statusHistory.push({
+      status: 'ACCEPTED',
+      changedBy: req.user?.id as unknown as typeof order.handledBy,
+      changedAt: new Date(),
+    });
+    await order.save();
+
+    await Notification.create({
+      user: order.student,
+      title: `Order #${order.orderNumber} Accepted`,
+      message: 'Your café order has been accepted and will be prepared shortly.',
+      type: 'SUCCESS',
+      link: '/dashboard/student',
+    });
+
+    const populated = await CafeOrder.findById(order._id)
+      .populate('student', 'fullName email')
+      .populate('handledBy', 'fullName role')
+      .lean();
+
+    return sendSuccess(res, 200, 'Café order accepted successfully', { order: populated });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const rejectCafeOrder = async (
+  req: AuthRequest,
+  res: Response,
+  next: NextFunction
+) => {
+  try {
+    const { id } = req.params;
+    const { reason } = req.body as { reason: string };
+
+    const order = await CafeOrder.findById(id);
+    if (!order) {
+      return next(new AppError('Café order not found.', 404));
+    }
+
+    if (order.status !== 'NEW') {
+      return next(
+        new AppError(`Order cannot be rejected because its status is ${order.status}.`, 409)
+      );
+    }
+
+    order.status = 'REJECTED';
+    order.rejectionReason = reason.trim();
+    order.handledBy = req.user?.id as unknown as typeof order.handledBy;
+    order.statusHistory.push({
+      status: 'REJECTED',
+      changedBy: req.user?.id as unknown as typeof order.handledBy,
+      reason: reason.trim(),
+      changedAt: new Date(),
+    });
+    await order.save();
+
+    await Notification.create({
+      user: order.student,
+      title: `Order #${order.orderNumber} Rejected`,
+      message: `Your café order could not be fulfilled. Reason: ${reason.trim()}`,
+      type: 'WARNING',
+      link: '/dashboard/student',
+    });
+
+    const populated = await CafeOrder.findById(order._id)
+      .populate('student', 'fullName email')
+      .populate('handledBy', 'fullName role')
+      .lean();
+
+    return sendSuccess(res, 200, 'Café order rejected successfully', { order: populated });
   } catch (error) {
     next(error);
   }
