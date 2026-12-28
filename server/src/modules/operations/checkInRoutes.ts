@@ -3,7 +3,10 @@ import { ROLES } from '../../constants/roles';
 import { authenticate, authorize } from '../../middleware/authMiddleware';
 import { validate } from '../../middleware/validate';
 import * as operationsController from './operationsController';
-import { createCheckInSchema } from './operationsValidator';
+import {
+  checkOutParamsSchema,
+  createCheckInSchema,
+} from './operationsValidator';
 
 const router = Router();
 
@@ -13,5 +16,10 @@ router.use(
 );
 
 router.post('/', validate(createCheckInSchema), operationsController.checkIn);
+router.patch(
+  '/:id/checkout',
+  validate(checkOutParamsSchema),
+  operationsController.checkOut
+);
 
 export default router;

@@ -33,6 +33,8 @@ export interface UpcomingBookingItem {
   startTime: string;
   endTime: string;
   status: string;
+  activeCheckInId?: string | null;
+  checkedInAt?: string | null;
 }
 
 export interface OperationalBookingItem {
@@ -45,6 +47,8 @@ export interface OperationalBookingItem {
   startTime: string;
   endTime: string;
   status: string;
+  activeCheckInId?: string | null;
+  checkedInAt?: string | null;
 }
 
 export interface OperationsBookingsParams {
@@ -83,6 +87,9 @@ export interface StudentArrivalItem {
   actualArrivalTime: string | null;
   arrivalStatus: ArrivalStatus;
   bookingStatus: string;
+  checkInId?: string | null;
+  checkedOutAt?: string | null;
+  durationMinutes?: number | null;
 }
 
 export interface TodayArrivalsOverview {
@@ -186,6 +193,8 @@ export interface MemberBookingSummary {
   startTime: string;
   endTime: string;
   status: string;
+  activeCheckInId?: string | null;
+  checkedInAt?: string | null;
 }
 
 export interface MemberSearchItem {
@@ -311,6 +320,33 @@ export const checkInBooking = async (
   const response = await apiClient.post<ApiEnvelope<StudentCheckInResult>>(
     '/check-ins',
     { bookingId }
+  );
+  return response.data.data;
+};
+
+export interface StudentCheckOutResult {
+  checkIn: {
+    id: string;
+    studentId: string;
+    bookingId: string;
+    bookingReference: string;
+    spaceId: string;
+    seatId: string | null;
+    checkedInBy: string;
+    checkedOutBy: string;
+    checkedInAt: string;
+    checkedOutAt: string;
+    durationMinutes: number;
+    durationSeconds: number;
+    status: string;
+  };
+}
+
+export const checkOutCheckIn = async (
+  checkInId: string
+): Promise<StudentCheckOutResult> => {
+  const response = await apiClient.patch<ApiEnvelope<StudentCheckOutResult>>(
+    `/check-ins/${encodeURIComponent(checkInId)}/checkout`
   );
   return response.data.data;
 };

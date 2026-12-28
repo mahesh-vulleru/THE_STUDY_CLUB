@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { CheckCircle2, LogIn, Search, ShieldCheck, X, XCircle } from 'lucide-react';
+import { CheckCircle2, LogIn, LogOut, Search, ShieldCheck, X, XCircle } from 'lucide-react';
 import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
 import { Card } from '../../components/ui/Card';
@@ -11,12 +11,17 @@ import {
   CheckInTargetBooking,
 } from './CheckInConfirmationModal';
 import {
+  CheckOutConfirmationModal,
+  CheckOutTargetRecord,
+} from './CheckOutConfirmationModal';
+import {
   BookingVerificationResult,
   verifyOperationsBooking,
 } from './operationsApi';
 import { OperationsSearchBar } from './OperationsSearchBar';
 import { useBookingSearch } from './useBookingSearch';
 import { useCheckInMutation } from './useCheckInMutation';
+import { useCheckOutMutation } from './useCheckOutMutation';
 
 interface ApiErrorShape {
   response?: {
@@ -73,6 +78,7 @@ export const BookingReferenceSearch: React.FC = () => {
     Record<string, BookingVerificationStateEntry>
   >({});
   const [checkInTarget, setCheckInTarget] = useState<CheckInTargetBooking | null>(null);
+  const [checkOutTarget, setCheckOutTarget] = useState<CheckOutTargetRecord | null>(null);
   const [checkInNotification, setCheckInNotification] = useState<{
     type: 'success' | 'error';
     message: string;
@@ -81,6 +87,7 @@ export const BookingReferenceSearch: React.FC = () => {
   const { data, isLoading, isFetching, isError, error, refetch } =
     useBookingSearch(submittedReference);
   const checkInMutation = useCheckInMutation();
+  const checkOutMutation = useCheckOutMutation();
 
   const handleVerifyBooking = async (bookingId: string) => {
     setVerifications((prev) => ({
@@ -144,7 +151,32 @@ export const BookingReferenceSearch: React.FC = () => {
     setSubmittedReference(null);
     setVerifications({});
     setCheckInTarget(null);
+    setCheckOutTarget(null);
     setCheckInNotification(null);
+  };
+
+  const handleConfirmCheckOut = async () => {
+    if (!checkOutTarget) return;
+    setCheckInNotification(null);
+    try {
+      const res = await checkOutMutation.mutateAsync(checkOutTarget.checkInId);
+      const { bookingReference, durationMinutes } = res.checkIn;
+      const studentName = checkOutTarget.studentName;
+      setCheckOutTarget(null);
+      setCheckInNotification({
+        type: 'success',
+        message: `${studentName} (${bookingReference}) checked out successfully (${durationMinutes} min session).`,
+      });
+    } catch (err) {
+      const apiErr = err as ApiErrorShape;
+      setCheckInNotification({
+        type: 'error',
+        message:
+          apiErr?.response?.data?.message ||
+          apiErr?.message ||
+          'Unable to complete student check-out.',
+      });
+    }
   };
 
   const handleConfirmCheckIn = async () => {
@@ -304,19 +336,43 @@ export const BookingReferenceSearch: React.FC = () => {
                             </Badge>
                           </td>
                           <td className="py-3.5">
-                            <Button
-                              type="button"
-                              variant="outline"
-                              size="sm"
-                              isLoading={Boolean(verification?.isLoading)}
-                              disabled={Boolean(verification?.isLoading)}
-                              onClick={() => void handleVerifyBooking(booking.id)}
-                            >
-                              <ShieldCheck className="h-3.5 w-3.5" />
-                              <span>
-                                {verification?.isLoading ? 'Verifying...' : 'Verify Booking'}
-                              </span>
-                            </Button>
+                            <div className="flex flex-wrap items-center gap-2">
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                isLoading={Boolean(verification?.isLoading)}
+                                disabled={Boolean(verification?.isLoading)}
+                                onClick={() => void handleVerifyBooking(booking.id)}
+                              >
+                                <ShieldCheck className="h-3.5 w-3.5" />
+                                <span>
+                                  {verification?.isLoading ? 'Verifying...' : 'Verify Booking'}
+                                </span>
+                              </Button>
+                              {booking.status === 'CHECKED_IN' && booking.activeCheckInId && (
+                                <Button
+                                  type="button"
+                                  variant="primary"
+                                  size="sm"
+                                  disabled={checkOutMutation.isPending}
+                                  onClick={() => {
+                                    checkOutMutation.reset();
+                                    setCheckOutTarget({
+                                      checkInId: booking.activeCheckInId!,
+                                      bookingReference: booking.bookingReference,
+                                      studentName: booking.studentName,
+                                      workspace: booking.workspace,
+                                      seatNumber: booking.seatNumber,
+                                      checkedInAt: booking.checkedInAt,
+                                    });
+                                  }}
+                                >
+                                  <LogOut className="h-3.5 w-3.5" />
+                                  <span>Check Out</span>
+                                </Button>
+                              )}
+                            </div>
                           </td>
                         </tr>
 
@@ -430,6 +486,23 @@ export const BookingReferenceSearch: React.FC = () => {
           setCheckInTarget(null);
         }}
         onConfirm={() => void handleConfirmCheckIn()}
+      />
+
+      <CheckOutConfirmationModal
+        record={checkOutTarget}
+        isSubmitting={checkOutMutation.isPending}
+        errorMessage={
+          checkOutMutation.isError
+            ? ((checkOutMutation.error as ApiErrorShape)?.response?.data?.message ||
+              checkOutMutation.error?.message ||
+              'Check-out failed.')
+            : null
+        }
+        onClose={() => {
+          checkOutMutation.reset();
+          setCheckOutTarget(null);
+        }}
+        onConfirm={() => void handleConfirmCheckOut()}
       />
     </Card>
   );

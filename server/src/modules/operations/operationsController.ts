@@ -7,6 +7,7 @@ import {
   getTodayOperationsOverview,
   getUpcomingOperationsBookings,
   performStudentCheckIn,
+  performStudentCheckOut,
   searchOperationsMembers,
   verifyBookingEligibility,
   verifyMemberEligibility,
@@ -154,6 +155,21 @@ export const checkIn = async (
     const staffId = req.user!.id;
     const result = await performStudentCheckIn(bookingId, staffId);
     return sendSuccess(res, 201, 'Student checked in successfully.', result);
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const checkOut = async (
+  req: AuthRequest,
+  res: Response,
+  next: NextFunction
+) => {
+  try {
+    const checkInId = String(req.params.id);
+    const staffId = req.user!.id;
+    const result = await performStudentCheckOut(checkInId, staffId);
+    return sendSuccess(res, 200, 'Student checked out successfully.', result);
   } catch (err) {
     next(err);
   }
