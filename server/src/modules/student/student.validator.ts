@@ -149,3 +149,16 @@ export const logPomodoroSchema = z.object({
     durationMinutes: z.number().int().min(5).max(120),
   }),
 });
+
+export const reserveLockerSchema = z.object({
+  body: z.object({
+    lockerCode: z.string().trim().regex(/^L-(0[1-9]|1[0-9]|20)$/i, 'Invalid locker code (L-01 to L-20)'),
+    days: z.number().int().min(1).max(30).default(7),
+  }),
+});
+
+export const lockerIdParamSchema = z.object({
+  params: z.object({
+    id: z.string().regex(objectIdRegex, 'Invalid locker reservation ID'),
+  }),
+});

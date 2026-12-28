@@ -7,6 +7,7 @@ import {
   Receipt,
   Calendar,
   CalendarCheck,
+  Lock,
   MessageSquare,
   QrCode,
   Timer,
@@ -25,11 +26,13 @@ import { EventsTab } from '../../modules/student/components/EventsTab';
 import { DigitalPassTab } from '../../modules/student/components/DigitalPassTab';
 import { FeedbackTab } from '../../modules/student/components/FeedbackTab';
 import { FocusTab } from '../../modules/student/components/FocusTab';
+import { LockersTab } from '../../modules/student/components/LockersTab';
 import { ProfileTab } from '../../modules/student/components/ProfileTab';
 
 const studentNav: NavItem[] = [
   { label: 'Overview', to: '/dashboard/student?tab=overview', icon: LayoutDashboard },
   { label: 'Book a Seat', to: '/dashboard/student?tab=bookings', icon: Armchair },
+  { label: 'Lockers', to: '/dashboard/student?tab=lockers', icon: Lock },
   { label: 'Focus & Goals', to: '/dashboard/student?tab=focus', icon: Timer },
   { label: 'Digital Pass', to: '/dashboard/student?tab=pass', icon: QrCode },
   { label: 'Events', to: '/dashboard/student?tab=events', icon: Calendar },
@@ -40,7 +43,7 @@ const studentNav: NavItem[] = [
   { label: 'Profile', to: '/dashboard/student?tab=profile', icon: User },
 ];
 
-type TabKey = 'overview' | 'bookings' | 'focus' | 'pass' | 'events' | 'membership' | 'payments' | 'activity' | 'feedback' | 'profile';
+type TabKey = 'overview' | 'bookings' | 'lockers' | 'focus' | 'pass' | 'events' | 'membership' | 'payments' | 'activity' | 'feedback' | 'profile';
 
 export const StudentDashboard: React.FC = () => {
   const { user } = useAuth();
@@ -48,6 +51,7 @@ export const StudentDashboard: React.FC = () => {
   const rawTab = searchParams.get('tab');
   const activeTab: TabKey =
     rawTab === 'bookings' ||
+    rawTab === 'lockers' ||
     rawTab === 'focus' ||
     rawTab === 'pass' ||
     rawTab === 'events' ||
@@ -110,6 +114,8 @@ export const StudentDashboard: React.FC = () => {
 
       {activeTab === 'bookings' ? (
         <BookingsTab onChanged={loadOverview} />
+      ) : activeTab === 'lockers' ? (
+        <LockersTab />
       ) : activeTab === 'focus' ? (
         <FocusTab />
       ) : activeTab === 'pass' ? (

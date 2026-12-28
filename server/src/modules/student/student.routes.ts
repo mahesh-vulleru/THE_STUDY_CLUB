@@ -12,10 +12,12 @@ import {
   createTicketSchema,
   createWaitlistSchema,
   eventIdParamSchema,
+  lockerIdParamSchema,
   logPomodoroSchema,
   notificationIdParamSchema,
   paymentIdParamSchema,
   rescheduleBookingSchema,
+  reserveLockerSchema,
   reviewIdParamSchema,
   seatAvailabilitySchema,
   seatIdParamSchema,
@@ -87,5 +89,9 @@ router.get('/referral', studentController.getReferral);
 router.get('/goals', studentController.getGoals);
 router.patch('/goals', validate(updateGoalsSchema), studentController.updateGoals);
 router.post('/pomodoro', validate(logPomodoroSchema), studentController.logPomodoro);
+
+router.get('/lockers', studentController.getLockers);
+router.post('/lockers', validate(reserveLockerSchema), studentController.reserveLocker);
+router.delete('/lockers/:id', validate(lockerIdParamSchema), studentController.cancelLocker);
 
 export default router;

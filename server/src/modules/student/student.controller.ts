@@ -491,3 +491,37 @@ export const logPomodoro = async (req: AuthRequest, res: Response, next: NextFun
     next(err);
   }
 };
+
+export const getLockers = async (req: AuthRequest, res: Response, next: NextFunction) => {
+  try {
+    if (!req.user?.id) return next(new AppError('Authentication required.', 401));
+    const data = await studentService.getLockersOverview(req.user.id);
+    return sendSuccess(res, 200, 'Lockers fetched successfully.', data);
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const reserveLocker = async (req: AuthRequest, res: Response, next: NextFunction) => {
+  try {
+    if (!req.user?.id) return next(new AppError('Authentication required.', 401));
+    const reservation = await studentService.reserveLocker(
+      req.user.id,
+      req.body.lockerCode,
+      req.body.days
+    );
+    return sendSuccess(res, 201, 'Locker reserved successfully.', { reservation });
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const cancelLocker = async (req: AuthRequest, res: Response, next: NextFunction) => {
+  try {
+    if (!req.user?.id) return next(new AppError('Authentication required.', 401));
+    const reservation = await studentService.cancelLockerReservation(req.user.id, req.params.id);
+    return sendSuccess(res, 200, 'Locker reservation released.', { reservation });
+  } catch (err) {
+    next(err);
+  }
+};
