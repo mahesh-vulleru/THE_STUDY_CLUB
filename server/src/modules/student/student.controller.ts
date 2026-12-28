@@ -563,3 +563,33 @@ export const respondInvite = async (req: AuthRequest, res: Response, next: NextF
     next(err);
   }
 };
+
+export const getLostFound = async (req: AuthRequest, res: Response, next: NextFunction) => {
+  try {
+    if (!req.user?.id) return next(new AppError('Authentication required.', 401));
+    const items = await studentService.getLostFoundItems(req.user.id);
+    return sendSuccess(res, 200, 'Lost & found board fetched.', { items });
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const createLostFound = async (req: AuthRequest, res: Response, next: NextFunction) => {
+  try {
+    if (!req.user?.id) return next(new AppError('Authentication required.', 401));
+    const item = await studentService.createLostFoundItem(req.user.id, req.body);
+    return sendSuccess(res, 201, 'Report posted to Lost & Found board.', { item });
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const resolveLostFound = async (req: AuthRequest, res: Response, next: NextFunction) => {
+  try {
+    if (!req.user?.id) return next(new AppError('Authentication required.', 401));
+    const item = await studentService.resolveLostFoundItem(req.user.id, req.params.id);
+    return sendSuccess(res, 200, 'Item marked resolved.', { item });
+  } catch (err) {
+    next(err);
+  }
+};

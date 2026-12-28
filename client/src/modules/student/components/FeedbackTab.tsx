@@ -1,17 +1,25 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { MessageSquare, Star, Trash2 } from 'lucide-react';
+import { MessageSquare, Search, Star, Trash2 } from 'lucide-react';
 import { Card } from '../../../components/ui/Card';
 import { Badge } from '../../../components/ui/Badge';
 import { Button } from '../../../components/ui/Button';
+import { Input } from '../../../components/ui/Input';
 import { Skeleton } from '../../../components/ui/Skeleton';
 import { EmptyState } from '../../../components/ui/EmptyState';
 import { ErrorState } from '../../../components/ui/ErrorState';
 import { studentService } from '../studentService';
-import { StudentReviewItem, StudentSpace } from '../types';
+import { LostFoundItemData, StudentReviewItem, StudentSpace } from '../types';
 
 export const FeedbackTab: React.FC = () => {
   const [spaces, setSpaces] = useState<StudentSpace[]>([]);
   const [reviews, setReviews] = useState<StudentReviewItem[]>([]);
+  const [lfItems, setLfItems] = useState<LostFoundItemData[]>([]);
+  const [lfForm, setLfForm] = useState({
+    kind: 'LOST' as 'LOST' | 'FOUND',
+    title: '',
+    location: '',
+    description: '',
+  });
   const [spaceId, setSpaceId] = useState('');
   const [rating, setRating] = useState(5);
   const [comment, setComment] = useState('');
@@ -25,12 +33,14 @@ export const FeedbackTab: React.FC = () => {
     setIsLoading(true);
     setError(null);
     try {
-      const [sp, rv] = await Promise.all([
+      const [sp, rv, lf] = await Promise.all([
         studentService.getSpaces(),
         studentService.getReviews(),
+        studentService.getLostFound(),
       ]);
       setSpaces(sp);
       setReviews(rv);
+      setLfItems(lf);
     } catch (err: unknown) {
       setError(
         (err as { response?: { data?: { message?: string } } })?.response?.data?.message ||
@@ -76,6 +86,23 @@ export const FeedbackTab: React.FC = () => {
 
   const handleDelete = async (id: string) => {
     await studentService.deleteReview(id);
+    await loadData();
+  };
+
+  const handlePostLostFound = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await studentService.createLostFound({
+      kind: lfForm.kind,
+      title: lfForm.title.trim(),
+      location: lfForm.location.trim(),
+      description: lfForm.description.trim(),
+    });
+    setLfForm({ kind: 'LOST', title: '', location: '', description: '' });
+    await loadData();
+  };
+
+  const handleResolveLf = async (id: string) => {
+    await studentService.resolveLostFound(id);
     await loadData();
   };
 
@@ -189,6 +216,74 @@ export const FeedbackTab: React.FC = () => {
                 </div>
               ))}
             </div>
+          )}
+        </div>
+      </Card>
+
+      {/* Lost & Found Board */}
+      <Card>
+        <h3 className="flex items-center gap-2 font-serif text-xl font-bold text-[#17251D]">
+          <Search className="h-5 w-5 text-[#B89550]" /> Lost &amp; Found Board
+        </h3>
+        <form onSubmit={handlePostLostFound} className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <select
+            value={lfForm.kind}
+            onChange={(e) => setLfForm((p) => ({ ...p, kind: e.target.value as 'LOST' | 'FOUND' }))}
+            className="rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm"
+          >
+            <option value="LOST">Lost Item</option>
+            <option value="FOUND">Found Item</option>
+          </select>
+          <Input
+            placeholder="Item title (e.g. Black Charger)"
+            value={lfForm.title}
+            onChange={(e) => setLfForm((p) => ({ ...p, title: e.target.value }))}
+            required
+          />
+          <Input
+            placeholder="Location (e.g. Hall A)"
+            value={lfForm.location}
+            onChange={(e) => setLfForm((p) => ({ ...p, location: e.target.value }))}
+            required
+          />
+          <input
+            placeholder="Brief description (check front desk to claim)"
+            value={lfForm.description}
+            onChange={(e) => setLfForm((p) => ({ ...p, description: e.target.value }))}
+            required
+            className="sm:col-span-2 rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm"
+          />
+          <Button type="submit" size="sm">
+            Post Report
+          </Button>
+        </form>
+
+        <div className="mt-4 space-y-2.5">
+          {lfItems.length === 0 ? (
+            <p className="text-sm text-stone-500">No open lost &amp; found items.</p>
+          ) : (
+            lfItems.map((item) => (
+              <div
+                key={item.id}
+                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-stone-200 px-4 py-3 text-sm"
+              >
+                <div>
+                  <div className="flex items-center gap-2">
+                    <Badge variant={item.kind === 'FOUND' ? 'success' : 'warning'}>{item.kind}</Badge>
+                    <Badge variant={item.status === 'RESOLVED' ? 'neutral' : 'forest'}>{item.status}</Badge>
+                    <span className="font-semibold text-[#17251D]">{item.title}</span>
+                  </div>
+                  <p className="mt-0.5 text-xs text-stone-600">
+                    {item.location} · {item.description}
+                  </p>
+                </div>
+                {item.isOwner && item.status === 'OPEN' && (
+                  <Button variant="outline" size="sm" onClick={() => handleResolveLf(item.id)}>
+                    Mark Resolved
+                  </Button>
+                )}
+              </div>
+            ))
           )}
         </div>
       </Card>

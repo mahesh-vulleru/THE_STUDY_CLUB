@@ -388,3 +388,14 @@ export interface BookingInvitesResponse {
     createdAt: string;
   }>;
 }
+
+export interface LostFoundItemData {
+  id: string;
+  kind: 'LOST' | 'FOUND';
+  title: string;
+  description: string;
+  location: string;
+  status: 'OPEN' | 'RESOLVED';
+  isOwner: boolean;
+  createdAt: string;
+}
