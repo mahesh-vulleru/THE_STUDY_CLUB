@@ -6,6 +6,7 @@ import healthRoutes from './healthRoutes';
 import publicRoutes from './publicRoutes';
 import userRoutes from './userRoutes';
 import studentRoutes from '../modules/student/student.routes';
+import operationsRoutes from '../modules/operations/operationsRoutes';
 
 const router = Router();
 
@@ -15,6 +16,7 @@ router.use('/cafe/categories', cafeCategoryRoutes);
 router.use('/cafe', cafeRoutes);
 router.use('/users', userRoutes);
 router.use('/student', studentRoutes);
+router.use('/operations', operationsRoutes);
 router.use('/', publicRoutes);
 
 export default router;

@@ -1,0 +1,34 @@
+import { z } from 'zod';
+import { BOOKING_STATUS } from '../../constants/statuses';
+
+const validStatuses = Object.values(BOOKING_STATUS) as [string, ...string[]];
+
+export const operationsBookingsQuerySchema = z.object({
+  query: z.object({
+    date: z
+      .string()
+      .trim()
+      .refine((val) => !Number.isNaN(Date.parse(val)), {
+        message: 'Must be a valid date string (YYYY-MM-DD or ISO 8601)',
+      })
+      .optional(),
+    status: z
+      .string()
+      .trim()
+      .refine(
+        (val) => {
+          if (val.toUpperCase() === 'ALL') return true;
+          const parts = val
+            .split(',')
+            .map((s) => s.trim().toUpperCase())
+            .filter(Boolean);
+          return parts.length > 0 && parts.every((s) => validStatuses.includes(s));
+        },
+        {
+          message: `Status must be ALL or one of: ${validStatuses.join(', ')}`,
+        }
+      )
+      .optional(),
+    upcoming: z.enum(['true', 'false']).optional(),
+  }),
+});
