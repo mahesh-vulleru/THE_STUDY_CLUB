@@ -69,3 +69,17 @@ export const seatIdParamSchema = z.object({
     seatId: z.string().regex(objectIdRegex, 'Invalid seat ID'),
   }),
 });
+
+export const createWaitlistSchema = z.object({
+  body: z.object({
+    spaceId: z.string().regex(objectIdRegex, 'Invalid space ID'),
+    startTime: z.string().datetime('Valid ISO startTime is required'),
+    endTime: z.string().datetime('Valid ISO endTime is required'),
+  }),
+});
+
+export const waitlistIdParamSchema = z.object({
+  params: z.object({
+    id: z.string().regex(objectIdRegex, 'Invalid waitlist ID'),
+  }),
+});

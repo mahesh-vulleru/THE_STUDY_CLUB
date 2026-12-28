@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Armchair, Calendar, CheckCircle2, Clock, Star, Zap } from 'lucide-react';
+import { Armchair, Bell, Calendar, CheckCircle2, Clock, Star, Zap } from 'lucide-react';
 import { Card } from '../../../components/ui/Card';
 import { Badge } from '../../../components/ui/Badge';
 import { Button } from '../../../components/ui/Button';
@@ -14,6 +14,7 @@ import {
   SeatAvailabilityState,
   StudentBookingItem,
   StudentSpace,
+  WaitlistEntryItem,
 } from '../types';
 
 const toDateInput = (d: Date) => d.toISOString().slice(0, 10);
@@ -64,6 +65,8 @@ export const BookingsTab: React.FC<{ onChanged?: () => void }> = ({ onChanged })
   const [scope, setScope] = useState<'upcoming' | 'past' | 'cancelled'>('upcoming');
   const [bookings, setBookings] = useState<StudentBookingItem[]>([]);
   const [favorites, setFavorites] = useState<FavoriteSeatItem[]>([]);
+  const [waitlist, setWaitlist] = useState<WaitlistEntryItem[]>([]);
+  const [waitlistMsg, setWaitlistMsg] = useState<string | null>(null);
 
   const [isLoadingSpaces, setIsLoadingSpaces] = useState(true);
   const [isLoadingSeats, setIsLoadingSeats] = useState(false);
@@ -146,6 +149,39 @@ export const BookingsTab: React.FC<{ onChanged?: () => void }> = ({ onChanged })
     }
   }, []);
 
+  const loadWaitlist = useCallback(async () => {
+    try {
+      setWaitlist(await studentService.getWaitlist());
+    } catch {
+      setWaitlist([]);
+    }
+  }, []);
+
+  const handleJoinWaitlist = async () => {
+    if (!selectedSpaceId) return;
+    setActionError(null);
+    setWaitlistMsg(null);
+    try {
+      await studentService.joinWaitlist({
+        spaceId: selectedSpaceId,
+        startTime: slotRange.startTime,
+        endTime: slotRange.endTime,
+      });
+      setWaitlistMsg('Added to waitlist! You will be alerted if a seat opens.');
+      await loadWaitlist();
+    } catch (err: unknown) {
+      setActionError(
+        (err as { response?: { data?: { message?: string } } })?.response?.data?.message ||
+          'Could not join waitlist.'
+      );
+    }
+  };
+
+  const handleLeaveWaitlist = async (id: string) => {
+    await studentService.leaveWaitlist(id);
+    await loadWaitlist();
+  };
+
   const favoriteSeatIds = useMemo(
     () => new Set(favorites.map((f) => f.seat?._id)),
     [favorites]
@@ -163,7 +199,8 @@ export const BookingsTab: React.FC<{ onChanged?: () => void }> = ({ onChanged })
   useEffect(() => {
     loadSpaces();
     loadFavorites();
-  }, [loadSpaces, loadFavorites]);
+    loadWaitlist();
+  }, [loadSpaces, loadFavorites, loadWaitlist]);
 
   useEffect(() => {
     loadSeats();
@@ -322,6 +359,12 @@ export const BookingsTab: React.FC<{ onChanged?: () => void }> = ({ onChanged })
           </div>
         )}
 
+        {waitlistMsg && (
+          <div className="mt-4 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm text-emerald-800">
+            {waitlistMsg}
+          </div>
+        )}
+
         {actionError && (
           <div className="mt-4 rounded-lg border border-red-200 bg-red-50 px-4 py-2.5 text-sm text-red-700">
             {actionError}
@@ -394,6 +437,17 @@ export const BookingsTab: React.FC<{ onChanged?: () => void }> = ({ onChanged })
             </div>
           )}
         </div>
+
+          {!isLoadingSeats && seats.length > 0 && seats.every((s) => s.availability !== 'AVAILABLE') && (
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+              <span className="flex items-center gap-2 font-medium">
+                <Bell className="h-4 w-4" /> This slot is currently full. Join the waitlist to get alerted on cancellations.
+              </span>
+              <Button size="sm" variant="secondary" onClick={handleJoinWaitlist}>
+                Join Waitlist
+              </Button>
+            </div>
+          )}
 
         {selectedSeat && (
           <div className="mt-5 flex flex-wrap items-end justify-between gap-4 rounded-xl border border-stone-200 bg-[#F5F0E6]/60 p-4">
@@ -567,6 +621,35 @@ export const BookingsTab: React.FC<{ onChanged?: () => void }> = ({ onChanged })
           )}
         </div>
       </Card>
+
+      {waitlist.length > 0 && (
+        <Card>
+          <h3 className="flex items-center gap-2 font-serif text-lg font-bold text-[#17251D]">
+            <Bell className="h-4 w-4 text-[#B89550]" /> My Waitlist Alerts
+          </h3>
+          <div className="mt-3 space-y-2">
+            {waitlist.map((w) => (
+              <div
+                key={w.id}
+                className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-stone-200 px-4 py-2.5 text-sm"
+              >
+                <div>
+                  <span className="font-semibold text-[#17251D]">{w.space?.name}</span>{' '}
+                  <span className="text-xs text-stone-600">
+                    · {new Date(w.startTime).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}
+                  </span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Badge variant={w.status === 'NOTIFIED' ? 'success' : 'warning'}>{w.status}</Badge>
+                  <Button variant="ghost" size="sm" onClick={() => handleLeaveWaitlist(w.id)}>
+                    Leave
+                  </Button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </Card>
+      )}
     </div>
   );
 };

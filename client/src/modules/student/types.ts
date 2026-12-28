@@ -288,3 +288,12 @@ export interface FavoriteSeatItem {
   space: { _id: string; name: string; floor: string; category: string };
   seat: { _id: string; seatCode: string; hasPowerOutlet: boolean; isQuietZone: boolean; status: string };
 }
+
+export interface WaitlistEntryItem {
+  id: string;
+  space: { _id: string; name: string; floor: string };
+  startTime: string;
+  endTime: string;
+  status: 'WAITING' | 'NOTIFIED' | 'CANCELLED';
+  createdAt: string;
+}
