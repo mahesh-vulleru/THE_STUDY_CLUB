@@ -239,6 +239,7 @@ export const UpcomingBookingsTable: React.FC = () => {
                         type="button"
                         variant="primary"
                         size="sm"
+                        disabled={checkInMutation.isPending}
                         onClick={() => {
                           checkInMutation.reset();
                           setCheckInTarget({

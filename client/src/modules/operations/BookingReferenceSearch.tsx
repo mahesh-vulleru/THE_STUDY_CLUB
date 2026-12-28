@@ -372,6 +372,7 @@ export const BookingReferenceSearch: React.FC = () => {
                                         type="button"
                                         variant="primary"
                                         size="sm"
+                                        disabled={checkInMutation.isPending}
                                         onClick={() => {
                                           checkInMutation.reset();
                                           setCheckInTarget({

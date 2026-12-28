@@ -210,4 +210,54 @@ describe('UpcomingBookingsTable', () => {
     });
     expect(operationsApi.checkInBooking).toHaveBeenCalledWith('booking-1');
   });
+
+  it('disables Check In buttons while processing and shows conflict message on duplicate check-in', async () => {
+    let rejectCheckIn: (err: unknown) => void;
+    vi.mocked(operationsApi.fetchUpcomingBookings).mockResolvedValue(sampleBookingsPayload);
+    vi.mocked(operationsApi.checkInBooking).mockImplementationOnce(
+      () =>
+        new Promise((_, reject) => {
+          rejectCheckIn = reject;
+        })
+    );
+
+    renderWithQueryClient(<UpcomingBookingsTable />);
+
+    await waitFor(() => {
+      expect(screen.getByText('BK-100001')).toBeTruthy();
+    });
+
+    const checkInButtons = screen.getAllByRole('button', { name: /^check in$/i });
+    fireEvent.click(checkInButtons[0]);
+
+    const confirmBtn = screen.getByRole('button', {
+      name: /confirm check-in/i,
+    }) as HTMLButtonElement;
+    fireEvent.click(confirmBtn);
+
+    await waitFor(() => {
+      expect(confirmBtn.disabled).toBe(true);
+    });
+    for (const btn of screen.getAllByRole('button', { name: /^check in$/i })) {
+      expect((btn as HTMLButtonElement).disabled).toBe(true);
+    }
+
+    rejectCheckIn!({
+      response: {
+        status: 409,
+        data: { message: 'Student is already checked in for this booking.' },
+      },
+      message: 'Conflict',
+    });
+
+    await waitFor(() => {
+      expect(
+        screen.getAllByText('Student is already checked in for this booking.').length
+      ).toBeGreaterThan(0);
+    });
+    // Refreshes queries on 409 conflict
+    await waitFor(() => {
+      expect(operationsApi.fetchUpcomingBookings).toHaveBeenCalledTimes(2);
+    });
+  });
 });

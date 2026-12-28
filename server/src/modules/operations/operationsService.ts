@@ -1464,6 +1464,29 @@ export const performStudentCheckIn = async (
     throw new AppError('Student already has an active check-in.', 409);
   }
 
+  if (booking.seat) {
+    const [existingSeatCheckIn, otherSeatCheckedInBooking, seatDoc] = await Promise.all([
+      CheckIn.exists({
+        seat: booking.seat,
+        status: CHECK_IN_STATUS.ACTIVE,
+      }),
+      Booking.exists({
+        _id: { $ne: booking._id },
+        seat: booking.seat,
+        status: BOOKING_STATUS.CHECKED_IN,
+      }),
+      Seat.findById(booking.seat).select('status').lean(),
+    ]);
+
+    if (
+      existingSeatCheckIn ||
+      otherSeatCheckedInBooking ||
+      seatDoc?.status === SEAT_STATUS.OCCUPIED
+    ) {
+      throw new AppError('Assigned seat is already occupied by an active check-in.', 409);
+    }
+  }
+
   // Revalidate membership and booking eligibility using PR 07 + PR 08 services
   const verification = await verifyBookingEligibility(bookingId, now);
   if (!verification.eligible) {
@@ -1540,6 +1563,13 @@ export const performStudentCheckIn = async (
       'code' in err &&
       (err as { code?: number }).code === 11000
     ) {
+      const keyPattern = (err as { keyPattern?: Record<string, unknown> }).keyPattern;
+      if (keyPattern?.booking) {
+        throw new AppError('Student is already checked in for this booking.', 409);
+      }
+      if (keyPattern?.seat) {
+        throw new AppError('Assigned seat is already occupied by an active check-in.', 409);
+      }
       throw new AppError('Student already has an active check-in.', 409);
     }
     throw err;

@@ -9,5 +9,11 @@ export const useCheckInMutation = () => {
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ['operations'] });
     },
+    onError: async (error) => {
+      const status = (error as { response?: { status?: number } })?.response?.status;
+      if (status === 409) {
+        await queryClient.invalidateQueries({ queryKey: ['operations'] });
+      }
+    },
   });
 };
