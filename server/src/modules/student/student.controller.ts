@@ -53,3 +53,80 @@ export const createSubscription = async (req: AuthRequest, res: Response, next: 
     next(err);
   }
 };
+
+export const getSpaces = async (_req: AuthRequest, res: Response, next: NextFunction) => {
+  try {
+    const spaces = await studentService.getStudentSpaces();
+    return sendSuccess(res, 200, 'Spaces fetched successfully.', { spaces });
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const getSeatAvailability = async (
+  req: AuthRequest,
+  res: Response,
+  next: NextFunction
+) => {
+  try {
+    const data = await studentService.getSeatAvailability(
+      String(req.query.spaceId),
+      String(req.query.startTime),
+      String(req.query.endTime)
+    );
+    return sendSuccess(res, 200, 'Seat availability fetched successfully.', data);
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const createBooking = async (req: AuthRequest, res: Response, next: NextFunction) => {
+  try {
+    if (!req.user?.id) return next(new AppError('Authentication required.', 401));
+    const booking = await studentService.createStudentBooking(req.user.id, {
+      spaceId: req.body.spaceId,
+      seatId: req.body.seatId,
+      startTime: req.body.startTime,
+      endTime: req.body.endTime,
+      notes: req.body.notes,
+    });
+    return sendSuccess(res, 201, 'Booking confirmed successfully.', { booking });
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const getBookings = async (req: AuthRequest, res: Response, next: NextFunction) => {
+  try {
+    if (!req.user?.id) return next(new AppError('Authentication required.', 401));
+    const scope = typeof req.query.scope === 'string' ? req.query.scope : undefined;
+    const bookings = await studentService.getStudentBookings(req.user.id, scope);
+    return sendSuccess(res, 200, 'Bookings fetched successfully.', { bookings });
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const rescheduleBooking = async (req: AuthRequest, res: Response, next: NextFunction) => {
+  try {
+    if (!req.user?.id) return next(new AppError('Authentication required.', 401));
+    const booking = await studentService.rescheduleStudentBooking(req.user.id, req.params.id, {
+      startTime: req.body.startTime,
+      endTime: req.body.endTime,
+      notes: req.body.notes,
+    });
+    return sendSuccess(res, 200, 'Booking rescheduled successfully.', { booking });
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const cancelBooking = async (req: AuthRequest, res: Response, next: NextFunction) => {
+  try {
+    if (!req.user?.id) return next(new AppError('Authentication required.', 401));
+    const booking = await studentService.cancelStudentBooking(req.user.id, req.params.id);
+    return sendSuccess(res, 200, 'Booking cancelled successfully.', { booking });
+  } catch (err) {
+    next(err);
+  }
+};
