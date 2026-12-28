@@ -130,3 +130,42 @@ export const cancelBooking = async (req: AuthRequest, res: Response, next: NextF
     next(err);
   }
 };
+
+export const getPayments = async (req: AuthRequest, res: Response, next: NextFunction) => {
+  try {
+    if (!req.user?.id) return next(new AppError('Authentication required.', 401));
+    const payments = await studentService.getStudentPayments(req.user.id);
+    return sendSuccess(res, 200, 'Payments fetched successfully.', { payments });
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const getReceipt = async (req: AuthRequest, res: Response, next: NextFunction) => {
+  try {
+    if (!req.user?.id) return next(new AppError('Authentication required.', 401));
+    const receipt = await studentService.getStudentReceipt(req.user.id, req.params.id);
+    if (req.query.format === 'text') {
+      const lines = [
+        `${receipt.organization} - PAYMENT RECEIPT`,
+        `Receipt No: ${receipt.receiptNumber}`,
+        `Issued At: ${receipt.issuedAt}`,
+        `Item: ${receipt.payment.item}`,
+        `Amount: ${receipt.payment.currency} ${receipt.payment.amount}`,
+        `Method: ${receipt.payment.method}`,
+        `Status: ${receipt.payment.status}`,
+        `Reference: ${receipt.payment.transactionRef || 'N/A'}`,
+      ];
+      if (receipt.supportNote) lines.push(`Note: ${receipt.supportNote}`);
+      res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+      res.setHeader(
+        'Content-Disposition',
+        `attachment; filename="${receipt.receiptNumber}.txt"`
+      );
+      return res.status(200).send(lines.join('\n'));
+    }
+    return sendSuccess(res, 200, 'Receipt fetched successfully.', { receipt });
+  } catch (err) {
+    next(err);
+  }
+};

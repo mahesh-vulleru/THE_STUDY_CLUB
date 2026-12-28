@@ -45,3 +45,9 @@ export const bookingIdParamSchema = z.object({
     id: z.string().regex(objectIdRegex, 'Invalid booking ID'),
   }),
 });
+
+export const paymentIdParamSchema = z.object({
+  params: z.object({
+    id: z.string().regex(objectIdRegex, 'Invalid payment ID'),
+  }),
+});

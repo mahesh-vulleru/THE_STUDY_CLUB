@@ -566,3 +566,95 @@ export const cancelStudentBooking = async (userId: string, bookingId: string) =>
     status: booking.status,
   };
 };
+
+const makeReceiptNumber = (paymentId: string) =>
+  `TSC-RCP-${paymentId.slice(-6).toUpperCase()}`;
+
+export const getStudentPayments = async (userId: string) => {
+  const userObjectId = new Types.ObjectId(userId);
+  const payments = await Payment.find({ user: userObjectId })
+    .sort({ createdAt: -1 })
+    .populate({
+      path: 'subscription',
+      select: 'startDate endDate status membership',
+      populate: { path: 'membership', select: 'name slug' },
+    })
+    .populate({
+      path: 'booking',
+      select: 'startTime endTime status space',
+      populate: { path: 'space', select: 'name' },
+    });
+
+  return payments.map((p) => ({
+    id: p._id.toString(),
+    amount: p.amount,
+    currency: p.currency,
+    method: p.method,
+    status: p.status,
+    transactionRef: p.transactionRef || null,
+    paidAt: p.paidAt || null,
+    createdAt: p.createdAt,
+    subscription: p.subscription || null,
+    booking: p.booking || null,
+    needsSupport: p.status === PAYMENT_STATUS.FAILED || p.status === PAYMENT_STATUS.PENDING,
+  }));
+};
+
+export const getStudentReceipt = async (userId: string, paymentId: string) => {
+  const payment = await Payment.findOne({
+    _id: paymentId,
+    user: new Types.ObjectId(userId),
+  })
+    .populate('user', 'fullName email phone institution')
+    .populate({
+      path: 'subscription',
+      select: 'startDate endDate status membership',
+      populate: { path: 'membership', select: 'name slug accessHours' },
+    })
+    .populate({
+      path: 'booking',
+      select: 'startTime endTime status space seat',
+      populate: [
+        { path: 'space', select: 'name floor' },
+        { path: 'seat', select: 'seatCode' },
+      ],
+    });
+
+  if (!payment) {
+    throw new AppError('Receipt not found.', 404);
+  }
+
+  const sub = payment.subscription as unknown as
+    | { membership?: { name?: string }; startDate?: Date; endDate?: Date }
+    | undefined;
+  const bk = payment.booking as unknown as
+    | { space?: { name?: string }; seat?: { seatCode?: string }; startTime?: Date }
+    | undefined;
+  const itemLabel = sub?.membership?.name
+    ? `Membership: ${sub.membership.name}`
+    : bk?.space?.name
+      ? `Seat Booking: ${bk.space.name}${bk.seat?.seatCode ? ` (${bk.seat.seatCode})` : ''}`
+      : 'Study Club Payment';
+
+  return {
+    receiptNumber: makeReceiptNumber(payment._id.toString()),
+    issuedAt: new Date().toISOString(),
+    organization: 'THE STUDY CLUB',
+    payment: {
+      id: payment._id.toString(),
+      item: itemLabel,
+      amount: payment.amount,
+      currency: payment.currency,
+      method: payment.method,
+      status: payment.status,
+      transactionRef: payment.transactionRef || null,
+      paidAt: payment.paidAt || null,
+      createdAt: payment.createdAt,
+    },
+    customer: payment.user,
+    supportNote:
+      payment.status === PAYMENT_STATUS.FAILED || payment.status === PAYMENT_STATUS.PENDING
+        ? 'Contact support via /contact with your transaction reference.'
+        : null,
+  };
+};

@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { LayoutDashboard, Armchair, CreditCard, User } from 'lucide-react';
+import { LayoutDashboard, Armchair, CreditCard, Receipt, User } from 'lucide-react';
 import { DashboardShell, NavItem } from '../../components/layout/DashboardShell';
 import { useAuth } from '../../context/AuthContext';
 import { studentService } from '../../modules/student/studentService';
@@ -8,23 +8,30 @@ import { StudentOverview } from '../../modules/student/types';
 import { OverviewTab } from '../../modules/student/components/OverviewTab';
 import { MembershipTab } from '../../modules/student/components/MembershipTab';
 import { BookingsTab } from '../../modules/student/components/BookingsTab';
+import { PaymentsTab } from '../../modules/student/components/PaymentsTab';
 import { ProfileTab } from '../../modules/student/components/ProfileTab';
 
 const studentNav: NavItem[] = [
   { label: 'Overview', to: '/dashboard/student?tab=overview', icon: LayoutDashboard },
   { label: 'Book a Seat', to: '/dashboard/student?tab=bookings', icon: Armchair },
   { label: 'Membership', to: '/dashboard/student?tab=membership', icon: CreditCard },
+  { label: 'Payments', to: '/dashboard/student?tab=payments', icon: Receipt },
   { label: 'Profile', to: '/dashboard/student?tab=profile', icon: User },
 ];
 
-type TabKey = 'overview' | 'bookings' | 'membership' | 'profile';
+type TabKey = 'overview' | 'bookings' | 'membership' | 'payments' | 'profile';
 
 export const StudentDashboard: React.FC = () => {
   const { user } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
   const rawTab = searchParams.get('tab');
   const activeTab: TabKey =
-    rawTab === 'bookings' || rawTab === 'membership' || rawTab === 'profile' ? rawTab : 'overview';
+    rawTab === 'bookings' ||
+    rawTab === 'membership' ||
+    rawTab === 'payments' ||
+    rawTab === 'profile'
+      ? rawTab
+      : 'overview';
 
   const [overview, setOverview] = useState<StudentOverview | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -65,9 +72,11 @@ export const StudentDashboard: React.FC = () => {
             ? 'Browse zones, reserve seats, and manage your bookings.'
             : activeTab === 'membership'
               ? 'Browse plans, check your current subscription, and view renewal history.'
-              : activeTab === 'profile'
-                ? 'Manage your personal details and account status.'
-                : 'Your Space. Your Focus. Your Future.'}
+              : activeTab === 'payments'
+                ? 'Review transactions, download receipts, or reach billing support.'
+                : activeTab === 'profile'
+                  ? 'Manage your personal details and account status.'
+                  : 'Your Space. Your Focus. Your Future.'}
         </p>
       </div>
 
@@ -75,6 +84,8 @@ export const StudentDashboard: React.FC = () => {
         <BookingsTab onChanged={loadOverview} />
       ) : activeTab === 'membership' ? (
         <MembershipTab onChanged={loadOverview} />
+      ) : activeTab === 'payments' ? (
+        <PaymentsTab />
       ) : activeTab === 'profile' ? (
         <ProfileTab overview={overview} />
       ) : (

@@ -166,3 +166,41 @@ export interface CreateBookingPayload {
   endTime: string;
   notes?: string;
 }
+
+export interface StudentPaymentItem {
+  id: string;
+  amount: number;
+  currency: string;
+  method: string;
+  status: 'PENDING' | 'PAID' | 'FAILED' | 'REFUNDED';
+  transactionRef: string | null;
+  paidAt: string | null;
+  createdAt: string;
+  needsSupport: boolean;
+  subscription?: { membership?: { name?: string } } | null;
+  booking?: { space?: { name?: string } } | null;
+}
+
+export interface StudentReceipt {
+  receiptNumber: string;
+  issuedAt: string;
+  organization: string;
+  payment: {
+    id: string;
+    item: string;
+    amount: number;
+    currency: string;
+    method: string;
+    status: string;
+    transactionRef: string | null;
+    paidAt: string | null;
+    createdAt: string;
+  };
+  customer: {
+    fullName: string;
+    email: string;
+    phone?: string;
+    institution?: string;
+  };
+  supportNote: string | null;
+}
