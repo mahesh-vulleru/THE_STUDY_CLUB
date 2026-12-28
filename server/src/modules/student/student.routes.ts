@@ -116,5 +116,6 @@ router.post('/library/requests', validate(createBookRequestSchema), studentContr
 router.delete('/library/requests/:id', validate(bookRequestIdParamSchema), studentController.cancelBookRequest);
 
 router.get('/achievements', studentController.getAchievements);
+router.get('/account/activity', studentController.getAccountActivity);
 
 export default router;

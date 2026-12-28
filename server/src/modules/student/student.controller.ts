@@ -633,3 +633,13 @@ export const getAchievements = async (req: AuthRequest, res: Response, next: Nex
     next(err);
   }
 };
+
+export const getAccountActivity = async (req: AuthRequest, res: Response, next: NextFunction) => {
+  try {
+    if (!req.user?.id) return next(new AppError('Authentication required.', 401));
+    const activity = await studentService.getStudentAccountActivity(req.user.id);
+    return sendSuccess(res, 200, 'Account activity fetched.', { activity });
+  } catch (err) {
+    next(err);
+  }
+};

@@ -9,6 +9,7 @@ import {
   SEAT_STATUS,
   SUBSCRIPTION_STATUS,
 } from '../../constants/statuses';
+import { AuditLog } from '../../models/AuditLog';
 import { Booking } from '../../models/Booking';
 import { Event } from '../../models/Event';
 import { Membership } from '../../models/Membership';
@@ -1809,5 +1810,32 @@ export const getStudentAchievements = async (userId: string) => {
     unlockedCount: badges.filter((b) => b.unlocked).length,
     totalCount: badges.length,
     badges,
+  };
+};
+
+export const getStudentAccountActivity = async (userId: string) => {
+  const userObjectId = new Types.ObjectId(userId);
+  const [user, logs] = await Promise.all([
+    User.findById(userObjectId).select('lastLoginAt createdAt updatedAt isActive'),
+    AuditLog.find({ actor: userObjectId })
+      .sort({ createdAt: -1 })
+      .limit(15)
+      .select('action resource ipAddress userAgent createdAt'),
+  ]);
+
+  if (!user) throw new AppError('User not found.', 404);
+
+  return {
+    lastLoginAt: user.lastLoginAt || null,
+    accountCreatedAt: user.createdAt,
+    isActive: user.isActive,
+    recentEvents: logs.map((l) => ({
+      id: l._id.toString(),
+      action: l.action,
+      resource: l.resource,
+      ipAddress: l.ipAddress || null,
+      userAgent: l.userAgent || null,
+      createdAt: l.createdAt,
+    })),
   };
 };

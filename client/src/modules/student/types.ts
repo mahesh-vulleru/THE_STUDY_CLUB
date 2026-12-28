@@ -421,3 +421,17 @@ export interface StudentAchievementsResponse {
     progress: string;
   }>;
 }
+
+export interface StudentAccountActivity {
+  lastLoginAt: string | null;
+  accountCreatedAt: string;
+  isActive: boolean;
+  recentEvents: Array<{
+    id: string;
+    action: string;
+    resource: string;
+    ipAddress: string | null;
+    userAgent: string | null;
+    createdAt: string;
+  }>;
+}
