@@ -172,3 +172,72 @@ export const rejectCafeOrder = async (
     next(error);
   }
 };
+
+const ALLOWED_TRANSITIONS: Record<string, string[]> = {
+  ACCEPTED: ['PREPARING'],
+  ACTIVE: ['PREPARING', 'READY'],
+  PREPARING: ['READY'],
+  READY: ['OUT_FOR_DELIVERY', 'DELIVERED', 'COMPLETED'],
+  OUT_FOR_DELIVERY: ['DELIVERED', 'COMPLETED'],
+  DELIVERED: ['COMPLETED'],
+};
+
+const STATUS_MESSAGES: Record<string, string> = {
+  PREPARING: 'Your café order is now being prepared.',
+  READY: 'Your café order is ready!',
+  OUT_FOR_DELIVERY: 'Your café order is out for delivery to your seat/cabin.',
+  DELIVERED: 'Your café order has been delivered. Enjoy!',
+  COMPLETED: 'Your café order is completed.',
+};
+
+export const updateCafeOrderStatus = async (
+  req: AuthRequest,
+  res: Response,
+  next: NextFunction
+) => {
+  try {
+    const { id } = req.params;
+    const { status: nextStatus } = req.body as { status: string };
+
+    const order = await CafeOrder.findById(id);
+    if (!order) {
+      return next(new AppError('Café order not found.', 404));
+    }
+
+    const allowed = ALLOWED_TRANSITIONS[order.status] || [];
+    if (!allowed.includes(nextStatus)) {
+      return next(
+        new AppError(
+          `Cannot transition order from ${order.status} to ${nextStatus}.`,
+          409
+        )
+      );
+    }
+
+    order.status = nextStatus as typeof order.status;
+    order.handledBy = req.user?.id as unknown as typeof order.handledBy;
+    order.statusHistory.push({
+      status: nextStatus as typeof order.status,
+      changedBy: req.user?.id as unknown as typeof order.handledBy,
+      changedAt: new Date(),
+    });
+    await order.save();
+
+    await Notification.create({
+      user: order.student,
+      title: `Order #${order.orderNumber} ${nextStatus.replace(/_/g, ' ')}`,
+      message: STATUS_MESSAGES[nextStatus] || `Order status updated to ${nextStatus}.`,
+      type: 'INFO',
+      link: '/dashboard/student/orders',
+    });
+
+    const populated = await CafeOrder.findById(order._id)
+      .populate('student', 'fullName email')
+      .populate('handledBy', 'fullName role')
+      .lean();
+
+    return sendSuccess(res, 200, 'Order status updated successfully', { order: populated });
+  } catch (error) {
+    next(error);
+  }
+};

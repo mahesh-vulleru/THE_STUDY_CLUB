@@ -4,6 +4,10 @@ export type CafeOrderStatus =
   | 'NEW'
   | 'ACCEPTED'
   | 'REJECTED'
+  | 'PREPARING'
+  | 'READY'
+  | 'OUT_FOR_DELIVERY'
+  | 'DELIVERED'
   | 'ACTIVE'
   | 'COMPLETED'
   | 'CANCELLED';
@@ -96,7 +100,18 @@ const cafeOrderSchema = new Schema<ICafeOrder>(
     },
     status: {
       type: String,
-      enum: ['NEW', 'ACCEPTED', 'REJECTED', 'ACTIVE', 'COMPLETED', 'CANCELLED'],
+      enum: [
+        'NEW',
+        'ACCEPTED',
+        'REJECTED',
+        'PREPARING',
+        'READY',
+        'OUT_FOR_DELIVERY',
+        'DELIVERED',
+        'ACTIVE',
+        'COMPLETED',
+        'CANCELLED',
+      ],
       default: 'NEW',
       index: true,
     },

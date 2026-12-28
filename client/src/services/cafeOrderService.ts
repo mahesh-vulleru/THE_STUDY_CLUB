@@ -4,6 +4,10 @@ export type CafeOrderStatus =
   | 'NEW'
   | 'ACCEPTED'
   | 'REJECTED'
+  | 'PREPARING'
+  | 'READY'
+  | 'OUT_FOR_DELIVERY'
+  | 'DELIVERED'
   | 'ACTIVE'
   | 'COMPLETED'
   | 'CANCELLED';
@@ -94,6 +98,17 @@ export const cafeOrderService = {
     const res = await apiClient.patch<ApiEnvelope<{ order: CafeOrder }>>(
       `/cafe/orders/${id}/reject`,
       { reason }
+    );
+    return res.data.data.order;
+  },
+
+  async updateStatus(
+    id: string,
+    status: 'PREPARING' | 'READY' | 'OUT_FOR_DELIVERY' | 'DELIVERED' | 'COMPLETED'
+  ): Promise<CafeOrder> {
+    const res = await apiClient.patch<ApiEnvelope<{ order: CafeOrder }>>(
+      `/cafe/orders/${id}/status`,
+      { status }
     );
     return res.data.data.order;
   },

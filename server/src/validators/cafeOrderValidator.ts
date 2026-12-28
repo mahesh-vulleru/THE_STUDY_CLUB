@@ -31,3 +31,12 @@ export const rejectCafeOrderSchema = z.object({
       .max(300, 'Rejection reason cannot exceed 300 characters'),
   }),
 });
+
+export const updateCafeOrderStatusSchema = z.object({
+  params: z.object({
+    id: z.string().regex(objectIdRegex, 'Invalid order ID'),
+  }),
+  body: z.object({
+    status: z.enum(['PREPARING', 'READY', 'OUT_FOR_DELIVERY', 'DELIVERED', 'COMPLETED']),
+  }),
+});
