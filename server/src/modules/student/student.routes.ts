@@ -59,4 +59,6 @@ router.get('/waitlist', studentController.getWaitlist);
 router.post('/waitlist', validate(createWaitlistSchema), studentController.joinWaitlist);
 router.delete('/waitlist/:id', validate(waitlistIdParamSchema), studentController.leaveWaitlist);
 
+router.get('/insights', studentController.getStudyInsights);
+
 export default router;

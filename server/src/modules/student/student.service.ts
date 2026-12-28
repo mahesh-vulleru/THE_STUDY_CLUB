@@ -1045,3 +1045,93 @@ export const leaveWaitlist = async (userId: string, id: string) => {
   if (!entry) throw new AppError('Waitlist entry not found.', 404);
   return { id: entry._id.toString(), status: entry.status };
 };
+
+export const getStudyInsights = async (userId: string) => {
+  const userObjectId = new Types.ObjectId(userId);
+  const now = new Date();
+  const since = new Date(now.getTime() - 90 * 24 * 60 * 60 * 1000);
+
+  const sessions = await Booking.find({
+    user: userObjectId,
+    status: { $in: [BOOKING_STATUS.COMPLETED, BOOKING_STATUS.CHECKED_IN] },
+    startTime: { $gte: since },
+  }).sort({ startTime: 1 });
+
+  const dayKey = (d: Date) => d.toISOString().slice(0, 10);
+  const activeDays = new Set<string>();
+  const hoursByDay = new Map<string, number>();
+  const hoursByBucket: Record<string, number> = {
+    Morning: 0,
+    Midday: 0,
+    Afternoon: 0,
+    Evening: 0,
+  };
+
+  let hoursLast30d = 0;
+  const thirtyDaysAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+
+  for (const s of sessions) {
+    const duration = Math.max(0, (s.endTime.getTime() - s.startTime.getTime()) / (1000 * 60 * 60));
+    const dk = dayKey(s.startTime);
+    activeDays.add(dk);
+    hoursByDay.set(dk, (hoursByDay.get(dk) || 0) + duration);
+    if (s.startTime >= thirtyDaysAgo) hoursLast30d += duration;
+
+    const hr = s.startTime.getHours();
+    if (hr < 11) hoursByBucket.Morning += duration;
+    else if (hr < 15) hoursByBucket.Midday += duration;
+    else if (hr < 19) hoursByBucket.Afternoon += duration;
+    else hoursByBucket.Evening += duration;
+  }
+
+  // Current streak ending today or yesterday
+  let currentStreak = 0;
+  const cursor = new Date(now);
+  if (!activeDays.has(dayKey(cursor))) {
+    cursor.setDate(cursor.getDate() - 1);
+  }
+  while (activeDays.has(dayKey(cursor))) {
+    currentStreak += 1;
+    cursor.setDate(cursor.getDate() - 1);
+  }
+
+  // Longest streak
+  const sortedDays = Array.from(activeDays).sort();
+  let longestStreak = 0;
+  let running = 0;
+  for (let i = 0; i < sortedDays.length; i += 1) {
+    if (i === 0) {
+      running = 1;
+    } else {
+      const prev = new Date(`${sortedDays[i - 1]}T00:00:00Z`).getTime();
+      const curr = new Date(`${sortedDays[i]}T00:00:00Z`).getTime();
+      running = curr - prev === 86400000 ? running + 1 : 1;
+    }
+    if (running > longestStreak) longestStreak = running;
+  }
+
+  // Last 7 days bar series
+  const weeklySeries: Array<{ date: string; label: string; hours: number }> = [];
+  for (let i = 6; i >= 0; i -= 1) {
+    const d = new Date(now);
+    d.setDate(d.getDate() - i);
+    const dk = dayKey(d);
+    weeklySeries.push({
+      date: dk,
+      label: d.toLocaleDateString('en-IN', { weekday: 'short' }),
+      hours: Math.round((hoursByDay.get(dk) || 0) * 10) / 10,
+    });
+  }
+
+  const peakEntry = Object.entries(hoursByBucket).sort((a, b) => b[1] - a[1])[0];
+  const peakSlot = peakEntry && peakEntry[1] > 0 ? peakEntry[0] : null;
+
+  return {
+    currentStreak,
+    longestStreak,
+    hoursLast30d: Math.round(hoursLast30d * 10) / 10,
+    sessionsLast90d: sessions.length,
+    peakSlot,
+    weeklySeries,
+  };
+};

@@ -297,3 +297,12 @@ export interface WaitlistEntryItem {
   status: 'WAITING' | 'NOTIFIED' | 'CANCELLED';
   createdAt: string;
 }
+
+export interface StudentInsights {
+  currentStreak: number;
+  longestStreak: number;
+  hoursLast30d: number;
+  sessionsLast90d: number;
+  peakSlot: string | null;
+  weeklySeries: Array<{ date: string; label: string; hours: number }>;
+}

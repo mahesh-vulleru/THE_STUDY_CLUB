@@ -321,3 +321,13 @@ export const leaveWaitlist = async (req: AuthRequest, res: Response, next: NextF
     next(err);
   }
 };
+
+export const getStudyInsights = async (req: AuthRequest, res: Response, next: NextFunction) => {
+  try {
+    if (!req.user?.id) return next(new AppError('Authentication required.', 401));
+    const insights = await studentService.getStudyInsights(req.user.id);
+    return sendSuccess(res, 200, 'Study insights fetched successfully.', { insights });
+  } catch (err) {
+    next(err);
+  }
+};
