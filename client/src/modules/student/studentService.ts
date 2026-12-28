@@ -16,6 +16,7 @@ import {
   StudentOverview,
   StudentPaymentItem,
   StudentReceipt,
+  StudentReviewItem,
   StudentSpace,
   StudentSubscriptionItem,
   UpdateProfilePayload,
@@ -232,5 +233,28 @@ export const studentService = {
   async getInsights(): Promise<StudentInsights> {
     const res = await apiClient.get<ApiEnvelope<{ insights: StudentInsights }>>('/student/insights');
     return res.data.data.insights;
+  },
+
+  async getReviews(): Promise<StudentReviewItem[]> {
+    const res = await apiClient.get<ApiEnvelope<{ reviews: StudentReviewItem[] }>>(
+      '/student/reviews'
+    );
+    return res.data.data.reviews;
+  },
+
+  async createReview(payload: {
+    spaceId?: string;
+    rating: number;
+    comment: string;
+  }): Promise<StudentReviewItem> {
+    const res = await apiClient.post<ApiEnvelope<{ review: StudentReviewItem }>>(
+      '/student/reviews',
+      payload
+    );
+    return res.data.data.review;
+  },
+
+  async deleteReview(id: string): Promise<void> {
+    await apiClient.delete(`/student/reviews/${id}`);
   },
 };
