@@ -7,6 +7,7 @@ import {
   Receipt,
   Calendar,
   CalendarCheck,
+  MessageSquare,
   QrCode,
   User,
 } from 'lucide-react';
@@ -21,6 +22,7 @@ import { PaymentsTab } from '../../modules/student/components/PaymentsTab';
 import { AttendanceNotificationsTab } from '../../modules/student/components/AttendanceNotificationsTab';
 import { EventsTab } from '../../modules/student/components/EventsTab';
 import { DigitalPassTab } from '../../modules/student/components/DigitalPassTab';
+import { FeedbackTab } from '../../modules/student/components/FeedbackTab';
 import { ProfileTab } from '../../modules/student/components/ProfileTab';
 
 const studentNav: NavItem[] = [
@@ -31,10 +33,11 @@ const studentNav: NavItem[] = [
   { label: 'Membership', to: '/dashboard/student?tab=membership', icon: CreditCard },
   { label: 'Payments', to: '/dashboard/student?tab=payments', icon: Receipt },
   { label: 'Attendance & Alerts', to: '/dashboard/student?tab=activity', icon: CalendarCheck },
+  { label: 'Feedback', to: '/dashboard/student?tab=feedback', icon: MessageSquare },
   { label: 'Profile', to: '/dashboard/student?tab=profile', icon: User },
 ];
 
-type TabKey = 'overview' | 'bookings' | 'pass' | 'events' | 'membership' | 'payments' | 'activity' | 'profile';
+type TabKey = 'overview' | 'bookings' | 'pass' | 'events' | 'membership' | 'payments' | 'activity' | 'feedback' | 'profile';
 
 export const StudentDashboard: React.FC = () => {
   const { user } = useAuth();
@@ -47,6 +50,7 @@ export const StudentDashboard: React.FC = () => {
     rawTab === 'membership' ||
     rawTab === 'payments' ||
     rawTab === 'activity' ||
+    rawTab === 'feedback' ||
     rawTab === 'profile'
       ? rawTab
       : 'overview';
@@ -112,6 +116,8 @@ export const StudentDashboard: React.FC = () => {
         <PaymentsTab />
       ) : activeTab === 'activity' ? (
         <AttendanceNotificationsTab onChanged={loadOverview} />
+      ) : activeTab === 'feedback' ? (
+        <FeedbackTab />
       ) : activeTab === 'profile' ? (
         <ProfileTab overview={overview} />
       ) : (

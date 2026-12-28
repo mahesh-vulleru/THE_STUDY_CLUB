@@ -331,3 +331,37 @@ export const getStudyInsights = async (req: AuthRequest, res: Response, next: Ne
     next(err);
   }
 };
+
+export const getReviews = async (req: AuthRequest, res: Response, next: NextFunction) => {
+  try {
+    if (!req.user?.id) return next(new AppError('Authentication required.', 401));
+    const reviews = await studentService.getStudentReviews(req.user.id);
+    return sendSuccess(res, 200, 'Reviews fetched successfully.', { reviews });
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const createReview = async (req: AuthRequest, res: Response, next: NextFunction) => {
+  try {
+    if (!req.user?.id) return next(new AppError('Authentication required.', 401));
+    const review = await studentService.createStudentReview(req.user.id, {
+      spaceId: req.body.spaceId,
+      rating: req.body.rating,
+      comment: req.body.comment,
+    });
+    return sendSuccess(res, 201, 'Thank you! Your feedback has been submitted.', { review });
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const deleteReview = async (req: AuthRequest, res: Response, next: NextFunction) => {
+  try {
+    if (!req.user?.id) return next(new AppError('Authentication required.', 401));
+    const result = await studentService.deleteStudentReview(req.user.id, req.params.id);
+    return sendSuccess(res, 200, 'Review deleted.', result);
+  } catch (err) {
+    next(err);
+  }
+};

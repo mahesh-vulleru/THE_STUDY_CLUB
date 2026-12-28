@@ -6,12 +6,14 @@ import * as studentController from './student.controller';
 import {
   bookingIdParamSchema,
   createBookingSchema,
+  createReviewSchema,
   createSubscriptionSchema,
   createWaitlistSchema,
   eventIdParamSchema,
   notificationIdParamSchema,
   paymentIdParamSchema,
   rescheduleBookingSchema,
+  reviewIdParamSchema,
   seatAvailabilitySchema,
   seatIdParamSchema,
   waitlistIdParamSchema,
@@ -60,5 +62,9 @@ router.post('/waitlist', validate(createWaitlistSchema), studentController.joinW
 router.delete('/waitlist/:id', validate(waitlistIdParamSchema), studentController.leaveWaitlist);
 
 router.get('/insights', studentController.getStudyInsights);
+
+router.get('/reviews', studentController.getReviews);
+router.post('/reviews', validate(createReviewSchema), studentController.createReview);
+router.delete('/reviews/:id', validate(reviewIdParamSchema), studentController.deleteReview);
 
 export default router;

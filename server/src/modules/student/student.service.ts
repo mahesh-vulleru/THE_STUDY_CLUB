@@ -14,6 +14,7 @@ import { Event } from '../../models/Event';
 import { Membership } from '../../models/Membership';
 import { Notification } from '../../models/Notification';
 import { Payment } from '../../models/Payment';
+import { Review } from '../../models/Review';
 import { Seat } from '../../models/Seat';
 import { Space } from '../../models/Space';
 import { Subscription } from '../../models/Subscription';
@@ -1134,4 +1135,57 @@ export const getStudyInsights = async (userId: string) => {
     peakSlot,
     weeklySeries,
   };
+};
+
+export const getStudentReviews = async (userId: string) => {
+  const reviews = await Review.find({ user: new Types.ObjectId(userId) })
+    .sort({ createdAt: -1 })
+    .populate('space', 'name floor');
+
+  return reviews.map((r) => ({
+    id: r._id.toString(),
+    space: r.space || null,
+    rating: r.rating,
+    comment: r.comment,
+    isApproved: r.isApproved,
+    createdAt: r.createdAt,
+  }));
+};
+
+export const createStudentReview = async (
+  userId: string,
+  input: { spaceId?: string; rating: number; comment: string }
+) => {
+  if (input.spaceId) {
+    const space = await Space.findById(input.spaceId);
+    if (!space) throw new AppError('Selected space not found.', 404);
+  }
+
+  // Always force isApproved=false so only moderators/admins approve reviews.
+  const review = await Review.create({
+    user: new Types.ObjectId(userId),
+    space: input.spaceId ? new Types.ObjectId(input.spaceId) : undefined,
+    rating: input.rating,
+    comment: input.comment,
+    isApproved: false,
+  });
+
+  const populated = await Review.findById(review._id).populate('space', 'name floor');
+  return {
+    id: review._id.toString(),
+    space: populated?.space || null,
+    rating: review.rating,
+    comment: review.comment,
+    isApproved: review.isApproved,
+    createdAt: review.createdAt,
+  };
+};
+
+export const deleteStudentReview = async (userId: string, reviewId: string) => {
+  const deleted = await Review.findOneAndDelete({
+    _id: reviewId,
+    user: new Types.ObjectId(userId),
+  });
+  if (!deleted) throw new AppError('Review not found.', 404);
+  return { id: deleted._id.toString(), deleted: true };
 };

@@ -83,3 +83,17 @@ export const waitlistIdParamSchema = z.object({
     id: z.string().regex(objectIdRegex, 'Invalid waitlist ID'),
   }),
 });
+
+export const createReviewSchema = z.object({
+  body: z.object({
+    spaceId: z.string().regex(objectIdRegex, 'Invalid space ID').optional(),
+    rating: z.number().int().min(1).max(5),
+    comment: z.string().trim().min(5, 'Feedback must be at least 5 characters').max(1000),
+  }),
+});
+
+export const reviewIdParamSchema = z.object({
+  params: z.object({
+    id: z.string().regex(objectIdRegex, 'Invalid review ID'),
+  }),
+});

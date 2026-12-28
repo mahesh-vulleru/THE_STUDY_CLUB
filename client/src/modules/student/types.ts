@@ -306,3 +306,12 @@ export interface StudentInsights {
   peakSlot: string | null;
   weeklySeries: Array<{ date: string; label: string; hours: number }>;
 }
+
+export interface StudentReviewItem {
+  id: string;
+  space: { _id: string; name: string; floor: string } | null;
+  rating: number;
+  comment: string;
+  isApproved: boolean;
+  createdAt: string;
+}
