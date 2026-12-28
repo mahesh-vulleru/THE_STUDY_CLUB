@@ -409,3 +409,15 @@ export interface BookRequestItem {
   status: 'REQUESTED' | 'APPROVED' | 'RETURNED' | 'CANCELLED';
   createdAt: string;
 }
+
+export interface StudentAchievementsResponse {
+  unlockedCount: number;
+  totalCount: number;
+  badges: Array<{
+    key: string;
+    title: string;
+    description: string;
+    unlocked: boolean;
+    progress: string;
+  }>;
+}
