@@ -306,4 +306,11 @@ export const studentService = {
     );
     return res.data.data.preferences;
   },
+
+  async getReferral(): Promise<{ referralCode: string; shareMessage: string }> {
+    const res = await apiClient.get<
+      ApiEnvelope<{ referral: { referralCode: string; shareMessage: string } }>
+    >('/student/referral');
+    return res.data.data.referral;
+  },
 };

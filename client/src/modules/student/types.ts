@@ -95,6 +95,7 @@ export interface CreateSubscriptionPayload {
   billingCycle: 'MONTHLY' | 'QUARTERLY';
   method: 'UPI' | 'CARD' | 'NET_BANKING' | 'CASH';
   autoRenew?: boolean;
+  promoCode?: string;
 }
 
 export interface CreateSubscriptionResponse {
@@ -109,6 +110,8 @@ export interface CreateSubscriptionResponse {
   payment: {
     id: string;
     amount: number;
+    discountAmount?: number;
+    promoCode?: string | null;
     currency: string;
     method: string;
     status: string;

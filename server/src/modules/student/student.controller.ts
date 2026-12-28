@@ -42,6 +42,7 @@ export const createSubscription = async (req: AuthRequest, res: Response, next: 
       billingCycle: req.body.billingCycle,
       method: req.body.method,
       autoRenew: req.body.autoRenew,
+      promoCode: req.body.promoCode,
     });
     return sendSuccess(
       res,
@@ -430,6 +431,16 @@ export const updatePreferences = async (req: AuthRequest, res: Response, next: N
     if (!req.user?.id) return next(new AppError('Authentication required.', 401));
     const preferences = await studentService.updateStudentPreferences(req.user.id, req.body);
     return sendSuccess(res, 200, 'Preferences saved successfully.', { preferences });
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const getReferral = async (req: AuthRequest, res: Response, next: NextFunction) => {
+  try {
+    if (!req.user?.id) return next(new AppError('Authentication required.', 401));
+    const referral = await studentService.getStudentReferral(req.user.id);
+    return sendSuccess(res, 200, 'Referral code fetched.', { referral });
   } catch (err) {
     next(err);
   }

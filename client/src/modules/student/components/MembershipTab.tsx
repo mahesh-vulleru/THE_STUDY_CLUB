@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Check, CheckCircle2, Clock, CreditCard, RefreshCw } from 'lucide-react';
+import { Check, CheckCircle2, Clock, Copy, CreditCard, Gift, RefreshCw } from 'lucide-react';
 import { Card } from '../../../components/ui/Card';
 import { Badge } from '../../../components/ui/Badge';
 import { Button } from '../../../components/ui/Button';
@@ -48,6 +48,9 @@ export const MembershipTab: React.FC<{ onChanged?: () => void }> = ({ onChanged 
 
   const [billingCycle, setBillingCycle] = useState<'MONTHLY' | 'QUARTERLY'>('MONTHLY');
   const [method, setMethod] = useState<'UPI' | 'CARD' | 'NET_BANKING' | 'CASH'>('UPI');
+  const [promoCode, setPromoCode] = useState('');
+  const [referral, setReferral] = useState<{ referralCode: string; shareMessage: string } | null>(null);
+  const [copiedRef, setCopiedRef] = useState(false);
   const [submittingPlanId, setSubmittingPlanId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [checkoutResult, setCheckoutResult] = useState<CreateSubscriptionResponse | null>(null);
@@ -74,6 +77,7 @@ export const MembershipTab: React.FC<{ onChanged?: () => void }> = ({ onChanged 
 
   useEffect(() => {
     loadData();
+    studentService.getReferral().then(setReferral).catch(() => {});
   }, [loadData]);
 
   const handleSubscribe = async (plan: MembershipPlan) => {
@@ -85,8 +89,10 @@ export const MembershipTab: React.FC<{ onChanged?: () => void }> = ({ onChanged 
         membershipId: plan._id,
         billingCycle,
         method,
+        promoCode: promoCode.trim() || undefined,
       });
       setCheckoutResult(res);
+      setPromoCode('');
       await loadData();
       onChanged?.();
     } catch (err: unknown) {
@@ -238,6 +244,14 @@ export const MembershipTab: React.FC<{ onChanged?: () => void }> = ({ onChanged 
               <option value="NET_BANKING">Net Banking</option>
               <option value="CASH">Cash at Desk</option>
             </select>
+            <input
+              type="text"
+              value={promoCode}
+              onChange={(e) => setPromoCode(e.target.value.toUpperCase())}
+              placeholder="Promo code"
+              maxLength={32}
+              className="w-32 rounded-lg border border-stone-300 bg-white px-3 py-1.5 font-mono text-xs uppercase text-[#292B28]"
+            />
           </div>
         </div>
 
@@ -318,6 +332,32 @@ export const MembershipTab: React.FC<{ onChanged?: () => void }> = ({ onChanged 
           </div>
         )}
       </div>
+
+      {/* Referral Card */}
+      {referral && (
+        <Card className="flex flex-wrap items-center justify-between gap-4 border-[#B89550]/40 bg-[#F5F0E6]/60">
+          <div>
+            <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-stone-600">
+              <Gift className="h-4 w-4 text-[#B89550]" /> Refer a Friend
+            </p>
+            <p className="mt-1 text-sm text-stone-700">
+              Share your code:{' '}
+              <span className="font-mono font-bold text-[#17251D]">{referral.referralCode}</span>
+            </p>
+          </div>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={async () => {
+              await navigator.clipboard?.writeText(referral.referralCode);
+              setCopiedRef(true);
+              setTimeout(() => setCopiedRef(false), 2000);
+            }}
+          >
+            <Copy className="h-3.5 w-3.5" /> {copiedRef ? 'Copied!' : 'Copy Code'}
+          </Button>
+        </Card>
+      )}
 
       {/* Renewal History */}
       <Card>
