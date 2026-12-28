@@ -1,5 +1,6 @@
 import crypto from 'crypto';
 import { Types } from 'mongoose';
+import { env } from '../../config/env';
 import {
   BOOKING_STATUS,
   EVENT_STATUS,
@@ -863,4 +864,65 @@ export const cancelStudentEventRsvp = async (userId: string, eventId: string) =>
     throw new AppError('Active RSVP not found for this event.', 404);
   }
   return { eventId, status: rsvp.status };
+};
+
+export const getStudentDigitalPass = async (userId: string) => {
+  const userObjectId = new Types.ObjectId(userId);
+  const now = new Date();
+
+  const [activeSub, nextBooking] = await Promise.all([
+    Subscription.findOne({
+      user: userObjectId,
+      status: SUBSCRIPTION_STATUS.ACTIVE,
+      endDate: { $gte: now },
+    })
+      .sort({ endDate: -1 })
+      .populate('membership', 'name accessHours'),
+    Booking.findOne({
+      user: userObjectId,
+      status: { $in: [BOOKING_STATUS.CONFIRMED, BOOKING_STATUS.CHECKED_IN] },
+      endTime: { $gte: now },
+    })
+      .sort({ startTime: 1 })
+      .populate('space', 'name floor')
+      .populate('seat', 'seatCode'),
+  ]);
+
+  const issuedAt = now.toISOString();
+  const expiresAt = new Date(now.getTime() + 15 * 60 * 1000).toISOString();
+  const passCode = `TSC-PASS-${userId.slice(-6).toUpperCase()}`;
+  const bookingRef = nextBooking ? makeBookingRef(nextBooking._id.toString()) : null;
+  const payload = `${passCode}|${userId}|${bookingRef || 'NONE'}|${expiresAt}`;
+  const signature = crypto
+    .createHmac('sha256', env.JWT_ACCESS_SECRET)
+    .update(payload)
+    .digest('hex')
+    .slice(0, 24)
+    .toUpperCase();
+
+  return {
+    passCode,
+    signedToken: `${payload}|${signature}`,
+    signature,
+    issuedAt,
+    expiresAt,
+    isActiveMember: Boolean(activeSub),
+    membership: activeSub
+      ? {
+          status: activeSub.status,
+          endDate: activeSub.endDate,
+          plan: activeSub.membership,
+        }
+      : null,
+    nextBooking: nextBooking
+      ? {
+          reference: bookingRef,
+          status: nextBooking.status,
+          startTime: nextBooking.startTime,
+          endTime: nextBooking.endTime,
+          space: nextBooking.space,
+          seat: nextBooking.seat || null,
+        }
+      : null,
+  };
 };
