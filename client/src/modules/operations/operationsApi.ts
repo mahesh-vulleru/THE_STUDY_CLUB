@@ -290,3 +290,27 @@ export const verifyOperationsBooking = async (
   );
   return response.data.data;
 };
+
+export interface StudentCheckInResult {
+  checkIn: {
+    id: string;
+    studentId: string;
+    bookingId: string;
+    bookingReference: string;
+    spaceId: string;
+    seatId: string | null;
+    checkedInBy: string;
+    checkedInAt: string;
+    status: string;
+  };
+}
+
+export const checkInBooking = async (
+  bookingId: string
+): Promise<StudentCheckInResult> => {
+  const response = await apiClient.post<ApiEnvelope<StudentCheckInResult>>(
+    '/check-ins',
+    { bookingId }
+  );
+  return response.data.data;
+};

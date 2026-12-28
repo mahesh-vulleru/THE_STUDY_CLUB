@@ -1,5 +1,6 @@
 import { AuditLog } from '../../models/AuditLog';
 import { Booking } from '../../models/Booking';
+import { CheckIn } from '../../models/CheckIn';
 import { Membership } from '../../models/Membership';
 import { Seat } from '../../models/Seat';
 import { Space } from '../../models/Space';
@@ -8,6 +9,7 @@ import { User } from '../../models/User';
 import { ROLES } from '../../constants/roles';
 import {
   BOOKING_STATUS,
+  CHECK_IN_STATUS,
   MEMBERSHIP_STATUS,
   SEAT_STATUS,
   SUBSCRIPTION_STATUS,
@@ -413,7 +415,7 @@ export const getTodayOperationsOverview = async (
     )
     .map((booking) => booking._id.toString());
 
-  const [seats, subscriptions, checkInLogs] = await Promise.all([
+  const [seats, subscriptions, checkInRecords, checkInLogs] = await Promise.all([
     activeSpaceIds.length
       ? Seat.find({ space: { $in: activeSpaceIds } })
           .select('_id space status')
@@ -423,6 +425,12 @@ export const getTodayOperationsOverview = async (
       ? Subscription.find({ user: { $in: todayUserIds } })
           .sort({ endDate: -1 })
           .select('_id user status')
+          .lean()
+      : Promise.resolve([]),
+    arrivedBookingIds.length
+      ? CheckIn.find({ booking: { $in: arrivedBookingIds } })
+          .sort({ checkedInAt: -1 })
+          .select('booking checkedInAt')
           .lean()
       : Promise.resolve([]),
     arrivedBookingIds.length
@@ -447,6 +455,12 @@ export const getTodayOperationsOverview = async (
   }
 
   const checkInTimeByBookingId = new Map<string, string>();
+  for (const record of checkInRecords) {
+    const bId = record.booking.toString();
+    if (!checkInTimeByBookingId.has(bId)) {
+      checkInTimeByBookingId.set(bId, new Date(record.checkedInAt).toISOString());
+    }
+  }
   for (const log of checkInLogs) {
     if (log.resourceId && !checkInTimeByBookingId.has(log.resourceId)) {
       checkInTimeByBookingId.set(log.resourceId, new Date(log.createdAt).toISOString());
@@ -1393,5 +1407,169 @@ export const verifyBookingEligibility = async (
       reason: membershipResult.reason,
     },
     verifiedAt: now.toISOString(),
+  };
+};
+
+export interface StudentCheckInResult {
+  checkIn: {
+    id: string;
+    studentId: string;
+    bookingId: string;
+    bookingReference: string;
+    spaceId: string;
+    seatId: string | null;
+    checkedInBy: string;
+    checkedInAt: string;
+    status: string;
+  };
+}
+
+export const performStudentCheckIn = async (
+  bookingId: string,
+  staffId: string,
+  referenceDate?: Date
+): Promise<StudentCheckInResult> => {
+  const now = referenceDate ? new Date(referenceDate) : new Date();
+
+  const booking = await Booking.findById(bookingId)
+    .select('_id user space seat status startTime endTime')
+    .lean();
+
+  if (!booking) {
+    throw new AppError('Booking not found.', 404);
+  }
+
+  const [existingBookingCheckIn, existingStudentCheckIn, otherCheckedInBooking] =
+    await Promise.all([
+      CheckIn.exists({
+        booking: booking._id,
+        status: CHECK_IN_STATUS.ACTIVE,
+      }),
+      CheckIn.exists({
+        student: booking.user,
+        status: CHECK_IN_STATUS.ACTIVE,
+      }),
+      Booking.exists({
+        _id: { $ne: booking._id },
+        user: booking.user,
+        status: BOOKING_STATUS.CHECKED_IN,
+      }),
+    ]);
+
+  if (booking.status === BOOKING_STATUS.CHECKED_IN || existingBookingCheckIn) {
+    throw new AppError('Student is already checked in for this booking.', 409);
+  }
+
+  if (existingStudentCheckIn || otherCheckedInBooking) {
+    throw new AppError('Student already has an active check-in.', 409);
+  }
+
+  // Revalidate membership and booking eligibility using PR 07 + PR 08 services
+  const verification = await verifyBookingEligibility(bookingId, now);
+  if (!verification.eligible) {
+    throw new AppError(
+      verification.reason || 'Booking is not eligible for check-in.',
+      400,
+      verification.reasons.map((message) => ({ message }))
+    );
+  }
+
+  // Atomically claim the CONFIRMED booking
+  const updatedBooking = await Booking.findOneAndUpdate(
+    {
+      _id: booking._id,
+      status: BOOKING_STATUS.CONFIRMED,
+    },
+    { $set: { status: BOOKING_STATUS.CHECKED_IN } },
+    { new: true }
+  );
+
+  if (!updatedBooking) {
+    throw new AppError('Booking is no longer available for check-in.', 409);
+  }
+
+  // Atomically occupy the assigned seat if one is linked
+  let previousSeatStatus: string | null = null;
+  if (booking.seat) {
+    const seatBefore = await Seat.findOneAndUpdate(
+      {
+        _id: booking.seat,
+        status: { $in: [SEAT_STATUS.AVAILABLE, SEAT_STATUS.RESERVED] },
+      },
+      { $set: { status: SEAT_STATUS.OCCUPIED } },
+      { new: false }
+    );
+
+    if (!seatBefore) {
+      await Booking.updateOne(
+        { _id: booking._id, status: BOOKING_STATUS.CHECKED_IN },
+        { $set: { status: BOOKING_STATUS.CONFIRMED } }
+      );
+      throw new AppError('Assigned seat is no longer available for check-in.', 409);
+    }
+
+    previousSeatStatus = seatBefore.status;
+  }
+
+  let checkInRecord;
+  try {
+    checkInRecord = await CheckIn.create({
+      student: booking.user,
+      booking: booking._id,
+      space: booking.space,
+      ...(booking.seat && { seat: booking.seat }),
+      checkedInBy: staffId,
+      checkedInAt: now,
+      status: CHECK_IN_STATUS.ACTIVE,
+    });
+  } catch (err: unknown) {
+    await Booking.updateOne(
+      { _id: booking._id, status: BOOKING_STATUS.CHECKED_IN },
+      { $set: { status: BOOKING_STATUS.CONFIRMED } }
+    );
+    if (booking.seat && previousSeatStatus) {
+      await Seat.updateOne(
+        { _id: booking.seat, status: SEAT_STATUS.OCCUPIED },
+        { $set: { status: previousSeatStatus } }
+      );
+    }
+
+    if (
+      typeof err === 'object' &&
+      err !== null &&
+      'code' in err &&
+      (err as { code?: number }).code === 11000
+    ) {
+      throw new AppError('Student already has an active check-in.', 409);
+    }
+    throw err;
+  }
+
+  await AuditLog.create({
+    actor: staffId,
+    action: 'BOOKING_CHECK_IN',
+    resource: 'Booking',
+    resourceId: booking._id.toString(),
+    metadata: {
+      checkInId: checkInRecord._id.toString(),
+      studentId: booking.user.toString(),
+      seatId: booking.seat ? booking.seat.toString() : null,
+      checkedInAt: now.toISOString(),
+    },
+    createdAt: now,
+  });
+
+  return {
+    checkIn: {
+      id: checkInRecord._id.toString(),
+      studentId: booking.user.toString(),
+      bookingId: booking._id.toString(),
+      bookingReference: formatBookingReference(booking._id.toString()),
+      spaceId: booking.space.toString(),
+      seatId: booking.seat ? booking.seat.toString() : null,
+      checkedInBy: staffId,
+      checkedInAt: now.toISOString(),
+      status: checkInRecord.status,
+    },
   };
 };

@@ -8,6 +8,7 @@ import * as operationsApi from './operationsApi';
 vi.mock('./operationsApi', () => ({
   fetchTodayOperations: vi.fn(),
   fetchUpcomingBookings: vi.fn(),
+  checkInBooking: vi.fn(),
 }));
 
 const renderWithQueryClient = (ui: React.ReactElement) => {
@@ -172,5 +173,41 @@ describe('UpcomingBookingsTable', () => {
     });
     expect(screen.getByText('Meera Nair')).toBeTruthy();
     expect(operationsApi.fetchUpcomingBookings).toHaveBeenCalledTimes(2);
+  });
+
+  it('allows staff to confirm student check-in from an eligible upcoming booking row', async () => {
+    vi.mocked(operationsApi.fetchUpcomingBookings).mockResolvedValue(sampleBookingsPayload);
+    vi.mocked(operationsApi.checkInBooking).mockResolvedValueOnce({
+      checkIn: {
+        id: 'ci-1',
+        studentId: 'stu-1',
+        bookingId: 'booking-1',
+        bookingReference: 'BK-100001',
+        spaceId: 'space-1',
+        seatId: 'seat-1',
+        checkedInBy: 'staff-1',
+        checkedInAt: '2026-12-28T06:31:00.000Z',
+        status: 'ACTIVE',
+      },
+    });
+
+    renderWithQueryClient(<UpcomingBookingsTable />);
+
+    await waitFor(() => {
+      expect(screen.getByText('BK-100001')).toBeTruthy();
+    });
+
+    const checkInButtons = screen.getAllByRole('button', { name: /^check in$/i });
+    fireEvent.click(checkInButtons[0]);
+
+    expect(screen.getByText('Confirm Student Check-In')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /confirm check-in/i }));
+
+    await waitFor(() => {
+      expect(
+        screen.getByText('Ananya Rao (BK-100001) checked in successfully.')
+      ).toBeTruthy();
+    });
+    expect(operationsApi.checkInBooking).toHaveBeenCalledWith('booking-1');
   });
 });
