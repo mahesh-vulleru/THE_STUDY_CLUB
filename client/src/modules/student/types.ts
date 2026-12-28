@@ -282,3 +282,9 @@ export interface StudentDigitalPass {
     seat: { _id: string; seatCode: string } | null;
   } | null;
 }
+
+export interface FavoriteSeatItem {
+  id: string;
+  space: { _id: string; name: string; floor: string; category: string };
+  seat: { _id: string; seatCode: string; hasPowerOutlet: boolean; isQuietZone: boolean; status: string };
+}

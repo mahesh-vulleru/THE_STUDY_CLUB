@@ -4,6 +4,7 @@ import {
   CreateBookingPayload,
   CreateSubscriptionPayload,
   CreateSubscriptionResponse,
+  FavoriteSeatItem,
   SeatAvailabilityResponse,
   StudentAttendanceResponse,
   StudentBookingItem,
@@ -186,5 +187,20 @@ export const studentService = {
   async getDigitalPass(): Promise<StudentDigitalPass> {
     const res = await apiClient.get<ApiEnvelope<{ pass: StudentDigitalPass }>>('/student/pass');
     return res.data.data.pass;
+  },
+
+  async getFavoriteSeats(): Promise<FavoriteSeatItem[]> {
+    const res = await apiClient.get<ApiEnvelope<{ favorites: FavoriteSeatItem[] }>>(
+      '/student/favorites/seats'
+    );
+    return res.data.data.favorites;
+  },
+
+  async addFavoriteSeat(seatId: string): Promise<void> {
+    await apiClient.post(`/student/favorites/seats/${seatId}`);
+  },
+
+  async removeFavoriteSeat(seatId: string): Promise<void> {
+    await apiClient.delete(`/student/favorites/seats/${seatId}`);
   },
 };

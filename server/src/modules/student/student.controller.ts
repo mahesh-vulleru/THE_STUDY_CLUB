@@ -257,3 +257,33 @@ export const getDigitalPass = async (req: AuthRequest, res: Response, next: Next
     next(err);
   }
 };
+
+export const getFavoriteSeats = async (req: AuthRequest, res: Response, next: NextFunction) => {
+  try {
+    if (!req.user?.id) return next(new AppError('Authentication required.', 401));
+    const favorites = await studentService.getFavoriteSeats(req.user.id);
+    return sendSuccess(res, 200, 'Favorite seats fetched successfully.', { favorites });
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const addFavoriteSeat = async (req: AuthRequest, res: Response, next: NextFunction) => {
+  try {
+    if (!req.user?.id) return next(new AppError('Authentication required.', 401));
+    const favorite = await studentService.addFavoriteSeat(req.user.id, req.params.seatId);
+    return sendSuccess(res, 201, 'Seat saved to favorites.', { favorite });
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const removeFavoriteSeat = async (req: AuthRequest, res: Response, next: NextFunction) => {
+  try {
+    if (!req.user?.id) return next(new AppError('Authentication required.', 401));
+    const result = await studentService.removeFavoriteSeat(req.user.id, req.params.seatId);
+    return sendSuccess(res, 200, 'Seat removed from favorites.', result);
+  } catch (err) {
+    next(err);
+  }
+};
