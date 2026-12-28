@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { CheckCircle2, Search, ShieldCheck, XCircle } from 'lucide-react';
+import { CheckCircle2, LogIn, Search, ShieldCheck, X, XCircle } from 'lucide-react';
 import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
 import { Card } from '../../components/ui/Card';
@@ -7,11 +7,16 @@ import { EmptyState } from '../../components/ui/EmptyState';
 import { ErrorState } from '../../components/ui/ErrorState';
 import { Skeleton } from '../../components/ui/Skeleton';
 import {
+  CheckInConfirmationModal,
+  CheckInTargetBooking,
+} from './CheckInConfirmationModal';
+import {
   BookingVerificationResult,
   verifyOperationsBooking,
 } from './operationsApi';
 import { OperationsSearchBar } from './OperationsSearchBar';
 import { useBookingSearch } from './useBookingSearch';
+import { useCheckInMutation } from './useCheckInMutation';
 
 interface ApiErrorShape {
   response?: {
@@ -67,9 +72,15 @@ export const BookingReferenceSearch: React.FC = () => {
   const [verifications, setVerifications] = useState<
     Record<string, BookingVerificationStateEntry>
   >({});
+  const [checkInTarget, setCheckInTarget] = useState<CheckInTargetBooking | null>(null);
+  const [checkInNotification, setCheckInNotification] = useState<{
+    type: 'success' | 'error';
+    message: string;
+  } | null>(null);
 
   const { data, isLoading, isFetching, isError, error, refetch } =
     useBookingSearch(submittedReference);
+  const checkInMutation = useCheckInMutation();
 
   const handleVerifyBooking = async (bookingId: string) => {
     setVerifications((prev) => ({
@@ -132,6 +143,38 @@ export const BookingReferenceSearch: React.FC = () => {
     setValidationError(undefined);
     setSubmittedReference(null);
     setVerifications({});
+    setCheckInTarget(null);
+    setCheckInNotification(null);
+  };
+
+  const handleConfirmCheckIn = async () => {
+    if (!checkInTarget) return;
+    setCheckInNotification(null);
+    try {
+      const res = await checkInMutation.mutateAsync(checkInTarget.id);
+      const checkedInRef = res.checkIn.bookingReference;
+      const checkedInTargetName = checkInTarget.studentName;
+      setVerifications((prev) => {
+        const next = { ...prev };
+        delete next[checkInTarget.id];
+        return next;
+      });
+      setCheckInTarget(null);
+      setCheckInNotification({
+        type: 'success',
+        message: `${checkedInTargetName} (${checkedInRef}) checked in successfully.`,
+      });
+    } catch (err) {
+      const apiErr = err as ApiErrorShape;
+      const errMsg =
+        apiErr?.response?.data?.message ||
+        apiErr?.message ||
+        'Unable to complete student check-in.';
+      setCheckInNotification({
+        type: 'error',
+        message: errMsg,
+      });
+    }
   };
 
   const bookings = data?.bookings ?? [];
@@ -170,6 +213,27 @@ export const BookingReferenceSearch: React.FC = () => {
         isSearching={isFetching && Boolean(submittedReference)}
         canClear={Boolean(inputValue || submittedReference || validationError)}
       />
+
+      {checkInNotification && (
+        <div
+          role={checkInNotification.type === 'success' ? 'status' : 'alert'}
+          className={`mt-4 flex items-center justify-between gap-3 rounded-lg border px-4 py-3 text-xs font-medium ${
+            checkInNotification.type === 'success'
+              ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
+              : 'border-red-200 bg-red-50 text-red-900'
+          }`}
+        >
+          <span>{checkInNotification.message}</span>
+          <button
+            type="button"
+            aria-label="Dismiss notification"
+            onClick={() => setCheckInNotification(null)}
+            className="rounded p-1 hover:bg-black/5"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
 
       {submittedReference && (
         <div className="mt-5">
@@ -297,11 +361,35 @@ export const BookingReferenceSearch: React.FC = () => {
                                       {verification.result.membership.currentStatus}
                                     </span>
                                   </div>
-                                  {verification.result.membership.membershipPlan && (
-                                    <span className="font-medium">
-                                      Plan: {verification.result.membership.membershipPlan}
-                                    </span>
-                                  )}
+                                  <div className="flex flex-wrap items-center gap-2">
+                                    {verification.result.membership.membershipPlan && (
+                                      <span className="font-medium">
+                                        Plan: {verification.result.membership.membershipPlan}
+                                      </span>
+                                    )}
+                                    {verification.result.eligible && (
+                                      <Button
+                                        type="button"
+                                        variant="primary"
+                                        size="sm"
+                                        onClick={() => {
+                                          checkInMutation.reset();
+                                          setCheckInTarget({
+                                            id: booking.id,
+                                            bookingReference: booking.bookingReference,
+                                            studentName: booking.studentName,
+                                            workspace: booking.workspace,
+                                            seatNumber: booking.seatNumber,
+                                            startTime: booking.startTime,
+                                            endTime: booking.endTime,
+                                          });
+                                        }}
+                                      >
+                                        <LogIn className="h-3.5 w-3.5" />
+                                        <span>Check In</span>
+                                      </Button>
+                                    )}
+                                  </div>
                                 </div>
 
                                 {!verification.result.eligible &&
@@ -325,6 +413,23 @@ export const BookingReferenceSearch: React.FC = () => {
           )}
         </div>
       )}
+
+      <CheckInConfirmationModal
+        booking={checkInTarget}
+        isSubmitting={checkInMutation.isPending}
+        errorMessage={
+          checkInMutation.isError
+            ? ((checkInMutation.error as ApiErrorShape)?.response?.data?.message ||
+              checkInMutation.error?.message ||
+              'Check-in failed.')
+            : null
+        }
+        onClose={() => {
+          checkInMutation.reset();
+          setCheckInTarget(null);
+        }}
+        onConfirm={() => void handleConfirmCheckIn()}
+      />
     </Card>
   );
 };

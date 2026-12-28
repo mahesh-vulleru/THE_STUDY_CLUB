@@ -10,6 +10,7 @@ vi.mock('./operationsApi', () => ({
   fetchUpcomingBookings: vi.fn(),
   fetchOperationsOccupancy: vi.fn(),
   verifyOperationsBooking: vi.fn(),
+  checkInBooking: vi.fn(),
 }));
 
 const renderWithQueryClient = (ui: React.ReactElement) => {
@@ -204,7 +205,91 @@ describe('BookingReferenceSearch', () => {
 
     expect(operationsApi.verifyOperationsBooking).toHaveBeenCalledWith('booking-1');
     expect(screen.getByText(/Plan: Scholar Monthly/)).toBeTruthy();
-    expect(screen.queryByRole('button', { name: /check.?in/i })).toBeNull();
+    expect(screen.getByRole('button', { name: /^check in$/i })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /check out/i })).toBeNull();
+  });
+
+  it('opens confirmation modal, completes student check-in, and shows success/error notifications', async () => {
+    vi.mocked(operationsApi.fetchUpcomingBookings).mockResolvedValue(sampleSearchResult);
+    vi.mocked(operationsApi.verifyOperationsBooking).mockResolvedValueOnce({
+      bookingId: 'booking-1',
+      bookingReference: 'BK-1A2B3C',
+      studentName: 'Aarav Mehta',
+      workspace: 'Silent Reading Hall',
+      seatNumber: 'A04',
+      startTime: '2026-12-28T07:00:00.000Z',
+      endTime: '2026-12-28T09:00:00.000Z',
+      bookingStatus: 'CONFIRMED',
+      eligible: true,
+      reasons: [],
+      reason: null,
+      checks: {
+        bookingStatusValid: true,
+        withinArrivalWindow: true,
+        membershipEligible: true,
+        workspaceAvailable: true,
+        seatAvailable: true,
+      },
+      membership: {
+        membershipId: 'MEM-100001',
+        membershipPlan: 'Scholar Monthly',
+        currentStatus: 'ACTIVE',
+        eligible: true,
+        reason: null,
+      },
+      verifiedAt: '2026-12-28T06:00:00.000Z',
+    });
+
+    vi.mocked(operationsApi.checkInBooking)
+      .mockRejectedValueOnce(new Error('Student already has an active check-in.'))
+      .mockResolvedValueOnce({
+        checkIn: {
+          id: 'ci-1',
+          studentId: 'stu-1',
+          bookingId: 'booking-1',
+          bookingReference: 'BK-1A2B3C',
+          spaceId: 'space-1',
+          seatId: 'seat-1',
+          checkedInBy: 'staff-1',
+          checkedInAt: '2026-12-28T07:02:00.000Z',
+          status: 'ACTIVE',
+        },
+      });
+
+    renderWithQueryClient(<BookingReferenceSearch />);
+
+    fireEvent.change(screen.getByLabelText(/booking reference/i), {
+      target: { value: 'BK-1A2B3C' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /^search$/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText('Aarav Mehta')).toBeTruthy();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /verify booking/i }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /^check in$/i })).toBeTruthy();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /^check in$/i }));
+    expect(screen.getByText('Confirm Student Check-In')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: /confirm check-in/i }));
+
+    await waitFor(() => {
+      expect(screen.getAllByText('Student already has an active check-in.').length).toBeGreaterThan(0);
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /confirm check-in/i }));
+
+    await waitFor(() => {
+      expect(
+        screen.getByText('Aarav Mehta (BK-1A2B3C) checked in successfully.')
+      ).toBeTruthy();
+    });
+    expect(operationsApi.checkInBooking).toHaveBeenCalledWith('booking-1');
   });
 
   it('displays Ineligible status, clear reasons, and handles verification error retry', async () => {

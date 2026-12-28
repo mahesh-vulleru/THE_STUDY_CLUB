@@ -1,11 +1,16 @@
-import React from 'react';
-import { CalendarClock, RefreshCw } from 'lucide-react';
+import React, { useState } from 'react';
+import { CalendarClock, LogIn, RefreshCw, X } from 'lucide-react';
 import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
 import { Card } from '../../components/ui/Card';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { ErrorState } from '../../components/ui/ErrorState';
 import { Skeleton } from '../../components/ui/Skeleton';
+import {
+  CheckInConfirmationModal,
+  CheckInTargetBooking,
+} from './CheckInConfirmationModal';
+import { useCheckInMutation } from './useCheckInMutation';
 import { useUpcomingBookings } from './useUpcomingBookings';
 
 interface ApiErrorShape {
@@ -43,9 +48,39 @@ const getBookingStatusVariant = (
 
 export const UpcomingBookingsTable: React.FC = () => {
   const { data, isLoading, isError, error, refetch, isFetching } = useUpcomingBookings();
+  const checkInMutation = useCheckInMutation();
+  const [checkInTarget, setCheckInTarget] = useState<CheckInTargetBooking | null>(null);
+  const [notification, setNotification] = useState<{
+    type: 'success' | 'error';
+    message: string;
+  } | null>(null);
 
   const handleRefresh = () => {
     void refetch();
+  };
+
+  const handleConfirmCheckIn = async () => {
+    if (!checkInTarget) return;
+    setNotification(null);
+    try {
+      const res = await checkInMutation.mutateAsync(checkInTarget.id);
+      const checkedInRef = res.checkIn.bookingReference;
+      const checkedInName = checkInTarget.studentName;
+      setCheckInTarget(null);
+      setNotification({
+        type: 'success',
+        message: `${checkedInName} (${checkedInRef}) checked in successfully.`,
+      });
+    } catch (err) {
+      const apiErr = err as ApiErrorShape;
+      setNotification({
+        type: 'error',
+        message:
+          apiErr?.response?.data?.message ||
+          apiErr?.message ||
+          'Unable to complete student check-in.',
+      });
+    }
   };
 
   if (isLoading) {
@@ -120,6 +155,27 @@ export const UpcomingBookingsTable: React.FC = () => {
         </Button>
       </div>
 
+      {notification && (
+        <div
+          role={notification.type === 'success' ? 'status' : 'alert'}
+          className={`mb-4 flex items-center justify-between gap-3 rounded-lg border px-4 py-3 text-xs font-medium ${
+            notification.type === 'success'
+              ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
+              : 'border-red-200 bg-red-50 text-red-900'
+          }`}
+        >
+          <span>{notification.message}</span>
+          <button
+            type="button"
+            aria-label="Dismiss notification"
+            onClick={() => setNotification(null)}
+            className="rounded p-1 hover:bg-black/5"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
+
       {bookings.length === 0 ? (
         <EmptyState
           title="No upcoming bookings for today"
@@ -142,7 +198,8 @@ export const UpcomingBookingsTable: React.FC = () => {
                 <th className="py-3 pr-4">Workspace</th>
                 <th className="py-3 pr-4">Start Time</th>
                 <th className="py-3 pr-4">End Time</th>
-                <th className="py-3">Status</th>
+                <th className="py-3 pr-4">Status</th>
+                <th className="py-3">Action</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-stone-100">
@@ -171,10 +228,34 @@ export const UpcomingBookingsTable: React.FC = () => {
                   <td className="py-3.5 pr-4 text-stone-700">
                     {formatTime(booking.endTime)}
                   </td>
-                  <td className="py-3.5">
+                  <td className="py-3.5 pr-4">
                     <Badge variant={getBookingStatusVariant(booking.status)}>
                       {booking.status}
                     </Badge>
+                  </td>
+                  <td className="py-3.5">
+                    {booking.status === 'CONFIRMED' && (
+                      <Button
+                        type="button"
+                        variant="primary"
+                        size="sm"
+                        onClick={() => {
+                          checkInMutation.reset();
+                          setCheckInTarget({
+                            id: booking.id,
+                            bookingReference: booking.bookingReference,
+                            studentName: booking.studentName,
+                            workspace: booking.workspace,
+                            seatNumber: booking.seatNumber,
+                            startTime: booking.startTime,
+                            endTime: booking.endTime,
+                          });
+                        }}
+                      >
+                        <LogIn className="h-3.5 w-3.5" />
+                        <span>Check In</span>
+                      </Button>
+                    )}
                   </td>
                 </tr>
               ))}
@@ -182,6 +263,23 @@ export const UpcomingBookingsTable: React.FC = () => {
           </table>
         </div>
       )}
+
+      <CheckInConfirmationModal
+        booking={checkInTarget}
+        isSubmitting={checkInMutation.isPending}
+        errorMessage={
+          checkInMutation.isError
+            ? ((checkInMutation.error as ApiErrorShape)?.response?.data?.message ||
+              checkInMutation.error?.message ||
+              'Check-in failed.')
+            : null
+        }
+        onClose={() => {
+          checkInMutation.reset();
+          setCheckInTarget(null);
+        }}
+        onConfirm={() => void handleConfirmCheckIn()}
+      />
     </Card>
   );
 };
