@@ -105,6 +105,38 @@ export interface TodayOperationsOverview {
   arrivals?: TodayArrivalsOverview;
 }
 
+export interface WorkspaceOccupancyItem {
+  id: string;
+  name: string;
+  category: string;
+  floor: string;
+  capacity: number;
+  totalSeats: number;
+  occupiedSeats: number;
+  availableSeats: number;
+  blockedSeats: number;
+  reservedSeats: number;
+  activeCheckIns: number;
+  activeBookings: number;
+  occupancyPercentage: number;
+}
+
+export interface OperationsOccupancyData {
+  lastUpdatedAt: string;
+  overall: {
+    totalSeats: number;
+    occupiedSeats: number;
+    availableSeats: number;
+    blockedSeats: number;
+    reservedSeats: number;
+    operationalSeats: number;
+    activeCheckIns: number;
+    activeBookings: number;
+    occupancyPercentage: number;
+  };
+  workspaces: WorkspaceOccupancyItem[];
+}
+
 interface ApiEnvelope<T> {
   success: boolean;
   message: string;
@@ -131,6 +163,13 @@ export const fetchUpcomingBookings = async (
   const response = await apiClient.get<ApiEnvelope<OperationsBookingsData>>(
     '/operations/bookings',
     { params }
+  );
+  return response.data.data;
+};
+
+export const fetchOperationsOccupancy = async (): Promise<OperationsOccupancyData> => {
+  const response = await apiClient.get<ApiEnvelope<OperationsOccupancyData>>(
+    '/operations/occupancy'
   );
   return response.data.data;
 };
