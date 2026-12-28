@@ -71,8 +71,12 @@ function getStatusVariant(status: CafeOrderStatus): 'gold' | 'forest' | 'success
     case 'NEW':
       return 'gold';
     case 'ACCEPTED':
+    case 'PREPARING':
+    case 'READY':
+    case 'OUT_FOR_DELIVERY':
     case 'ACTIVE':
       return 'forest';
+    case 'DELIVERED':
     case 'COMPLETED':
       return 'success';
     case 'REJECTED':
@@ -80,6 +84,18 @@ function getStatusVariant(status: CafeOrderStatus): 'gold' | 'forest' | 'success
       return 'danger';
   }
 }
+
+const NEXT_STAGE_MAP: Partial<
+  Record<
+    CafeOrderStatus,
+    { label: string; next: 'PREPARING' | 'READY' | 'OUT_FOR_DELIVERY' | 'DELIVERED' }
+  >
+> = {
+  ACCEPTED: { label: 'Start Preparing', next: 'PREPARING' },
+  PREPARING: { label: 'Mark Ready', next: 'READY' },
+  READY: { label: 'Out for Delivery', next: 'OUT_FOR_DELIVERY' },
+  OUT_FOR_DELIVERY: { label: 'Mark Delivered', next: 'DELIVERED' },
+};
 
 export const CafeIncomingOrdersPage: React.FC = () => {
   const queryClient = useQueryClient();
@@ -126,6 +142,25 @@ export const CafeIncomingOrdersPage: React.FC = () => {
       invalidate();
     },
     onError: (err) => setActionError(extractErrorMessage(err, 'Failed to reject order.')),
+  });
+
+  const statusMutation = useMutation({
+    mutationFn: ({
+      id,
+      status,
+    }: {
+      id: string;
+      status: 'PREPARING' | 'READY' | 'OUT_FOR_DELIVERY' | 'DELIVERED' | 'COMPLETED';
+    }) => cafeOrderService.updateStatus(id, status),
+    onSuccess: (order) => {
+      setFeedback({
+        type: 'success',
+        text: `Order #${order.orderNumber} moved to ${order.status.replace(/_/g, ' ')}.`,
+      });
+      invalidate();
+    },
+    onError: (err) =>
+      setFeedback({ type: 'error', text: extractErrorMessage(err, 'Failed to update status.') }),
   });
 
   const handleConfirmReject = (e: React.FormEvent) => {
@@ -333,6 +368,22 @@ export const CafeIncomingOrdersPage: React.FC = () => {
                             Reject
                           </Button>
                         </>
+                      )}
+                      {!isNew && NEXT_STAGE_MAP[order.status] && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          disabled={statusMutation.isPending}
+                          onClick={() =>
+                            statusMutation.mutate({
+                              id: order._id,
+                              status: NEXT_STAGE_MAP[order.status]!.next,
+                            })
+                          }
+                          className="bg-[#17251D] text-[#F5F0E6] hover:bg-[#26382B]"
+                        >
+                          {NEXT_STAGE_MAP[order.status]!.label}
+                        </Button>
                       )}
                       <Button
                         type="button"
