@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   BellRing,
@@ -11,6 +11,8 @@ import {
   Search,
   Tags,
   UtensilsCrossed,
+  Volume2,
+  VolumeX,
   XCircle,
 } from 'lucide-react';
 import { DashboardShell, NavItem } from '../../components/layout/DashboardShell';
@@ -97,10 +99,45 @@ const NEXT_STAGE_MAP: Partial<
   OUT_FOR_DELIVERY: { label: 'Mark Delivered', next: 'DELIVERED' },
 };
 
+const SOUND_PREF_KEY = 'tsc_cafe_sound_enabled';
+
+function playNewOrderChime(): void {
+  try {
+    const AudioCtx =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(880, ctx.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(660, ctx.currentTime + 0.18);
+    gain.gain.setValueAtTime(0.08, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.25);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + 0.26);
+  } catch {
+    // Browser blocked autoplay or Web Audio is unavailable; fail silently.
+  }
+}
+
 export const CafeIncomingOrdersPage: React.FC = () => {
   const queryClient = useQueryClient();
   const [statusTab, setStatusTab] = useState<CafeOrderStatus | 'ALL'>('ALL');
   const [search, setSearch] = useState('');
+  const [soundEnabled, setSoundEnabled] = useState<boolean>(() => {
+    try {
+      const saved = localStorage.getItem(SOUND_PREF_KEY);
+      return saved === null ? true : saved === 'true';
+    } catch {
+      return true;
+    }
+  });
+  const seenOrderIdsRef = useRef<Set<string>>(new Set());
+  const initializedRef = useRef(false);
   const [selectedOrder, setSelectedOrder] = useState<CafeOrder | null>(null);
   const [acceptTarget, setAcceptTarget] = useState<CafeOrder | null>(null);
   const [rejectTarget, setRejectTarget] = useState<CafeOrder | null>(null);
@@ -178,6 +215,39 @@ export const CafeIncomingOrdersPage: React.FC = () => {
   const orders = data?.orders ?? [];
   const newCount = data?.newCount ?? 0;
 
+  useEffect(() => {
+    if (!data?.orders) return;
+    const newOrders = data.orders.filter((o) => o.status === 'NEW');
+    if (!initializedRef.current) {
+      newOrders.forEach((o) => seenOrderIdsRef.current.add(o._id));
+      initializedRef.current = true;
+      return;
+    }
+    let hasUnseen = false;
+    for (const order of newOrders) {
+      if (!seenOrderIdsRef.current.has(order._id)) {
+        seenOrderIdsRef.current.add(order._id);
+        hasUnseen = true;
+      }
+    }
+    if (hasUnseen && soundEnabled) {
+      playNewOrderChime();
+    }
+  }, [data, soundEnabled]);
+
+  const toggleSound = () => {
+    setSoundEnabled((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem(SOUND_PREF_KEY, String(next));
+      } catch {
+        // ignore storage errors
+      }
+      if (next) playNewOrderChime();
+      return next;
+    });
+  };
+
   const summary = orders.reduce(
     (acc, order) => {
       acc.total += 1;
@@ -209,17 +279,35 @@ export const CafeIncomingOrdersPage: React.FC = () => {
               Live student café orders refreshed automatically every 15 seconds.
             </p>
           </div>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => refetch()}
-            disabled={isFetching}
-            className="inline-flex items-center gap-2"
-          >
-            <RefreshCw className={`h-4 w-4 ${isFetching ? 'animate-spin' : ''}`} />
-            Refresh
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={toggleSound}
+              aria-pressed={soundEnabled}
+              aria-label={soundEnabled ? 'Mute new order sound' : 'Enable new order sound'}
+              className="inline-flex items-center gap-2"
+            >
+              {soundEnabled ? (
+                <Volume2 className="h-4 w-4 text-emerald-700" />
+              ) : (
+                <VolumeX className="h-4 w-4 text-stone-400" />
+              )}
+              {soundEnabled ? 'Sound On' : 'Sound Off'}
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => refetch()}
+              disabled={isFetching}
+              className="inline-flex items-center gap-2"
+            >
+              <RefreshCw className={`h-4 w-4 ${isFetching ? 'animate-spin' : ''}`} />
+              Refresh
+            </Button>
+          </div>
         </div>
 
         {feedback && (
