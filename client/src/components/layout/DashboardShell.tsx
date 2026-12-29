@@ -79,18 +79,27 @@ export const DashboardShell: React.FC<DashboardShellProps> = ({
   };
 
   const isActivePath = (to: string) => location.pathname === to;
+  const isCafeRoute = location.pathname.startsWith('/dashboard/cafe');
 
   return (
-    <div className="flex min-h-screen bg-[#F5F0E6] text-[#292B28]">
+    <div
+      className={`flex min-h-screen text-[#292B28] ${
+        isCafeRoute ? 'bg-[#FBF6EE]' : 'bg-[#F5F0E6]'
+      }`}
+    >
       {mobileOpen && (
         <div
-          className="fixed inset-0 z-40 bg-[#17251D]/50 md:hidden"
+          className={`fixed inset-0 z-40 md:hidden ${
+            isCafeRoute ? 'bg-[#241610]/60' : 'bg-[#17251D]/50'
+          }`}
           onClick={() => setMobileOpen(false)}
         />
       )}
 
       <aside
-        className={`fixed inset-y-0 left-0 z-50 flex flex-col bg-[#17251D] text-[#F5F0E6] transition-all duration-200 md:static md:translate-x-0 ${
+        className={`fixed inset-y-0 left-0 z-50 flex flex-col text-[#F5F0E6] transition-all duration-200 md:static md:translate-x-0 ${
+          isCafeRoute ? 'bg-[#241610]' : 'bg-[#17251D]'
+        } ${
           mobileOpen ? 'translate-x-0' : '-translate-x-full'
         } ${collapsed ? 'md:w-20' : 'md:w-64'} w-64`}
       >
@@ -163,15 +172,25 @@ export const DashboardShell: React.FC<DashboardShellProps> = ({
                             to={item.to}
                             title={collapsed ? item.label : undefined}
                             onClick={() => setMobileOpen(false)}
-                            className={`flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
+                            className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-all duration-150 ${
                               active
-                                ? 'bg-[#B89550]/20 text-white'
+                                ? isCafeRoute
+                                  ? 'bg-gradient-to-r from-[#F97316] to-[#EA580C] text-white shadow-sm'
+                                  : 'bg-[#B89550]/20 text-white'
+                                : isCafeRoute
+                                ? 'text-stone-300 hover:bg-white/10 hover:text-white'
                                 : 'text-stone-300 hover:bg-[#26382B] hover:text-white'
                             } ${collapsed ? 'justify-center' : ''}`}
                           >
                             <Icon
                               className={`h-4 w-4 shrink-0 ${
-                                active ? 'text-[#B89550]' : 'text-[#B89550]/80'
+                                active
+                                  ? isCafeRoute
+                                    ? 'text-white'
+                                    : 'text-[#B89550]'
+                                  : isCafeRoute
+                                  ? 'text-orange-300'
+                                  : 'text-[#B89550]/80'
                               }`}
                             />
                             {!collapsed && (
