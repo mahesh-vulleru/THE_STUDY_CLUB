@@ -19,11 +19,14 @@ const router = Router();
 
 const CAFE_ROLES = [ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.MANAGER, ROLES.STAFF];
 
-router.use(authenticate, authorize(...CAFE_ROLES));
+router.use(authenticate);
 
+// All authenticated users (including students browsing the café menu) may read categories
 router.get('/', validate(listCategoriesSchema), listCafeCategories);
-router.post('/', validate(createCategorySchema), createCafeCategory);
-router.patch('/:id', validate(updateCategorySchema), updateCafeCategory);
-router.patch('/:id/archive', validate(categoryIdParamSchema), archiveCafeCategory);
+
+// Only café-authorized staff/management may mutate categories
+router.post('/', authorize(...CAFE_ROLES), validate(createCategorySchema), createCafeCategory);
+router.patch('/:id', authorize(...CAFE_ROLES), validate(updateCategorySchema), updateCafeCategory);
+router.patch('/:id/archive', authorize(...CAFE_ROLES), validate(categoryIdParamSchema), archiveCafeCategory);
 
 export default router;

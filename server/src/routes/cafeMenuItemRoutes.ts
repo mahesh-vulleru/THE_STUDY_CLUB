@@ -18,11 +18,14 @@ import {
 const router = Router();
 const CAFE_ROLES = [ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.MANAGER, ROLES.STAFF];
 
-router.use(authenticate, authorize(...CAFE_ROLES));
+router.use(authenticate);
 
+// All authenticated users (including students browsing the café menu) may read menu items
 router.get('/', validate(listMenuItemsSchema), listCafeMenuItems);
-router.post('/', validate(createMenuItemSchema), createCafeMenuItem);
-router.patch('/:id', validate(updateMenuItemSchema), updateCafeMenuItem);
-router.delete('/:id', validate(menuItemIdParamSchema), deleteCafeMenuItem);
+
+// Only café-authorized staff/management may mutate menu items
+router.post('/', authorize(...CAFE_ROLES), validate(createMenuItemSchema), createCafeMenuItem);
+router.patch('/:id', authorize(...CAFE_ROLES), validate(updateMenuItemSchema), updateCafeMenuItem);
+router.delete('/:id', authorize(...CAFE_ROLES), validate(menuItemIdParamSchema), deleteCafeMenuItem);
 
 export default router;
