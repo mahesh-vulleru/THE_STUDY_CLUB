@@ -211,59 +211,76 @@ export const CafeOverviewDashboard: React.FC = () => {
   return (
     <DashboardShell title="Café Dashboard" roleLabel="Café Operations" navItems={cafeNav}>
       <div className="space-y-6">
-        {/* Header */}
-        <div className="flex flex-col gap-4 rounded-xl border border-stone-200 bg-white p-5 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <h2 className="font-serif text-2xl font-bold text-[#17251D]">Café Dashboard</h2>
-            <p className="mt-1 text-sm text-stone-600">
-              Welcome back, <span className="font-semibold text-[#17251D]">{user?.fullName || 'Team'}</span> ·{' '}
-              {today.toLocaleDateString('en-IN', {
-                weekday: 'long',
-                day: 'numeric',
-                month: 'long',
-                year: 'numeric',
-              })}
-            </p>
-          </div>
+        {/* Luxury Hero Header */}
+        <div className="relative overflow-hidden rounded-2xl border border-[#B89550]/30 bg-[#17251D] p-6 text-[#F5F0E6] shadow-lg sm:p-7">
+          <div
+            className="pointer-events-none absolute inset-0 bg-cover bg-center opacity-30"
+            style={{
+              backgroundImage:
+                "url('https://images.unsplash.com/photo-1495474472287-4d71bcdd2085?auto=format&fit=crop&w=1600&q=80')",
+            }}
+          />
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#17251D]/95 via-[#17251D]/80 to-[#26382B]/70" />
 
-          <div className="flex flex-wrap items-end gap-3">
+          <div className="relative flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
             <div>
-              <label htmlFor="cafe-from" className="block text-xs font-medium text-stone-600">
-                From
-              </label>
-              <input
-                id="cafe-from"
-                type="date"
-                value={fromDate}
-                max={toDate || undefined}
-                onChange={(e) => setFromDate(e.target.value)}
-                className="mt-1 rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-sm text-[#17251D] focus:border-[#B89550] focus:outline-none"
-              />
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-[#B89550]/40 bg-[#B89550]/15 px-3 py-0.5 text-[11px] font-semibold uppercase tracking-[0.18em] text-[#E6C987]">
+                <Coffee className="h-3.5 w-3.5" />
+                THE STUDY CLUB · Prime Café
+              </span>
+              <h2 className="mt-3 font-serif text-3xl font-bold tracking-tight text-white sm:text-4xl">
+                Café Dashboard
+              </h2>
+              <p className="mt-1.5 text-sm text-stone-200">
+                Welcome back, <span className="font-semibold text-[#E6C987]">{user?.fullName || 'Team'}</span> ·{' '}
+                {today.toLocaleDateString('en-IN', {
+                  weekday: 'long',
+                  day: 'numeric',
+                  month: 'long',
+                  year: 'numeric',
+                })}
+              </p>
             </div>
-            <div>
-              <label htmlFor="cafe-to" className="block text-xs font-medium text-stone-600">
-                To
-              </label>
-              <input
-                id="cafe-to"
-                type="date"
-                value={toDate}
-                min={fromDate || undefined}
-                onChange={(e) => setToDate(e.target.value)}
-                className="mt-1 rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-sm text-[#17251D] focus:border-[#B89550] focus:outline-none"
-              />
+
+            <div className="flex flex-wrap items-end gap-3 rounded-xl border border-white/15 bg-black/25 p-3 backdrop-blur-md">
+              <div>
+                <label htmlFor="cafe-from" className="block text-[11px] font-medium uppercase tracking-wider text-stone-300">
+                  From
+                </label>
+                <input
+                  id="cafe-from"
+                  type="date"
+                  value={fromDate}
+                  max={toDate || undefined}
+                  onChange={(e) => setFromDate(e.target.value)}
+                  className="mt-1 rounded-lg border border-white/20 bg-white/10 px-3 py-1.5 text-sm text-white focus:border-[#B89550] focus:outline-none"
+                />
+              </div>
+              <div>
+                <label htmlFor="cafe-to" className="block text-[11px] font-medium uppercase tracking-wider text-stone-300">
+                  To
+                </label>
+                <input
+                  id="cafe-to"
+                  type="date"
+                  value={toDate}
+                  min={fromDate || undefined}
+                  onChange={(e) => setToDate(e.target.value)}
+                  className="mt-1 rounded-lg border border-white/20 bg-white/10 px-3 py-1.5 text-sm text-white focus:border-[#B89550] focus:outline-none"
+                />
+              </div>
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={() => refetch()}
+                disabled={isFetching || isInvalidRange}
+                className="inline-flex items-center gap-2 bg-[#B89550] text-[#17251D] hover:bg-[#cfa85f]"
+              >
+                <RefreshCw className={`h-4 w-4 ${isFetching ? 'animate-spin' : ''}`} />
+                Refresh
+              </Button>
             </div>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => refetch()}
-              disabled={isFetching || isInvalidRange}
-              className="inline-flex items-center gap-2"
-            >
-              <RefreshCw className={`h-4 w-4 ${isFetching ? 'animate-spin' : ''}`} />
-              Refresh
-            </Button>
           </div>
         </div>
 
@@ -311,17 +328,20 @@ export const CafeOverviewDashboard: React.FC = () => {
               {kpiCards.map((card) => {
                 const Icon = card.icon;
                 return (
-                  <Card key={card.label} className="flex items-start justify-between">
+                  <Card
+                    key={card.label}
+                    className="group flex items-start justify-between border border-stone-200/80 bg-white shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:border-[#B89550]/50 hover:shadow-md"
+                  >
                     <div>
                       <p className="text-xs font-medium uppercase tracking-wide text-stone-500">
                         {card.label}
                       </p>
-                      <p className="mt-2 font-serif text-2xl font-bold text-[#17251D]">
+                      <p className="mt-2 font-serif text-2xl font-bold text-[#17251D] transition-colors group-hover:text-[#26382B]">
                         {card.value}
                       </p>
                       <p className="mt-1 text-xs text-stone-500">{card.subtext}</p>
                     </div>
-                    <div className={`rounded-lg p-2.5 ${card.accent}`}>
+                    <div className={`rounded-xl p-2.5 transition-transform duration-200 group-hover:scale-110 ${card.accent}`}>
                       <Icon className="h-5 w-5" />
                     </div>
                   </Card>
