@@ -50,8 +50,8 @@ export const DashboardShell: React.FC<DashboardShellProps> = ({
   const location = useLocation();
 
   const navGroups = useMemo(
-    () => getNavGroupsForRole(user?.role as DashboardRole | undefined),
-    [user?.role]
+    () => getNavGroupsForRole(user?.role as DashboardRole | undefined, location.pathname),
+    [user?.role, location.pathname]
   );
 
   const canAccessCafe = Boolean(
