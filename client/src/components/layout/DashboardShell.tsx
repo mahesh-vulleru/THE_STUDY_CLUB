@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
 import {
   Bell,
   BookOpen,
@@ -13,6 +14,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { DashboardRole, getNavGroupsForRole } from '../../config/dashboardNav';
+import { cafeOrderService } from '../../services/cafeOrderService';
 import { Avatar } from '../ui/Avatar';
 import { Badge } from '../ui/Badge';
 
@@ -51,6 +53,20 @@ export const DashboardShell: React.FC<DashboardShellProps> = ({
     () => getNavGroupsForRole(user?.role as DashboardRole | undefined),
     [user?.role]
   );
+
+  const canAccessCafe = Boolean(
+    user?.role && ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'STAFF'].includes(user.role)
+  );
+
+  const { data: newOrdersData } = useQuery({
+    queryKey: ['cafe-incoming-orders', 'NEW-COUNT'],
+    queryFn: () => cafeOrderService.list({ status: 'NEW', limit: 1 }),
+    enabled: canAccessCafe,
+    refetchInterval: 15_000,
+    staleTime: 10_000,
+  });
+
+  const newOrderCount = newOrdersData?.newCount ?? 0;
 
   const handleLogout = async () => {
     setProfileOpen(false);
@@ -158,7 +174,19 @@ export const DashboardShell: React.FC<DashboardShellProps> = ({
                                 active ? 'text-[#B89550]' : 'text-[#B89550]/80'
                               }`}
                             />
-                            {!collapsed && <span className="truncate">{item.label}</span>}
+                            {!collapsed && (
+                              <>
+                                <span className="flex-1 truncate">{item.label}</span>
+                                {item.to === '/dashboard/cafe/orders' && newOrderCount > 0 && (
+                                  <span
+                                    className="inline-flex min-w-[20px] items-center justify-center rounded-full bg-[#B89550] px-1.5 py-0.5 text-[11px] font-bold leading-none text-[#17251D]"
+                                    aria-label={`${newOrderCount} new orders`}
+                                  >
+                                    {newOrderCount}
+                                  </span>
+                                )}
+                              </>
+                            )}
                           </Link>
                         );
                       })}
