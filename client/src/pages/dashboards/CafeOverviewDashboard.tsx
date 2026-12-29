@@ -1,17 +1,23 @@
 import React, { useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
   AlertTriangle,
   CheckCircle2,
+  ChevronRight,
   Clock,
   Coffee,
   IndianRupee,
+  Layers,
   LayoutDashboard,
   PackageX,
+  PlusSquare,
   RefreshCw,
   ShoppingBag,
+  ShoppingCart,
   TrendingUp,
   Activity,
+  Zap,
 } from 'lucide-react';
 import { DashboardShell, NavItem } from '../../components/layout/DashboardShell';
 import { Badge } from '../../components/ui/Badge';
@@ -323,6 +329,88 @@ export const CafeOverviewDashboard: React.FC = () => {
         {/* Loaded Dashboard */}
         {data && !isLoading && !isError && (
           <>
+            {/* Quick Actions (Reference Layout) */}
+            <section className="space-y-3">
+              <div className="flex items-center justify-between">
+                <h3 className="inline-flex items-center gap-1.5 font-serif text-lg font-bold text-[#17251D]">
+                  <Zap className="h-4 w-4 text-orange-500" />
+                  Quick Actions
+                </h3>
+                <Link
+                  to="/dashboard/cafe/orders"
+                  className="text-xs font-semibold text-[#26382B] hover:text-orange-600"
+                >
+                  View All →
+                </Link>
+              </div>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                <Link to="/dashboard/cafe/menu-items" className="group block">
+                  <Card className="flex items-center justify-between border border-orange-100 bg-gradient-to-br from-white to-orange-50/70 transition-all duration-200 hover:-translate-y-0.5 hover:border-orange-300 hover:shadow-md">
+                    <div className="flex items-center gap-3">
+                      <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-orange-100 text-orange-600">
+                        <PlusSquare className="h-5 w-5" />
+                      </div>
+                      <div>
+                        <p className="text-sm font-bold text-[#17251D]">Add Menu Item</p>
+                        <p className="text-xs text-stone-500">Create a food or drink</p>
+                      </div>
+                    </div>
+                    <ChevronRight className="h-4 w-4 text-stone-400 transition-transform group-hover:translate-x-0.5 group-hover:text-orange-600" />
+                  </Card>
+                </Link>
+
+                <Link to="/dashboard/cafe/categories" className="group block">
+                  <Card className="flex items-center justify-between border border-amber-100 bg-gradient-to-br from-white to-amber-50/70 transition-all duration-200 hover:-translate-y-0.5 hover:border-amber-300 hover:shadow-md">
+                    <div className="flex items-center gap-3">
+                      <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-100 text-amber-700">
+                        <Layers className="h-5 w-5" />
+                      </div>
+                      <div>
+                        <p className="text-sm font-bold text-[#17251D]">Manage Categories</p>
+                        <p className="text-xs text-stone-500">Organize menu sections</p>
+                      </div>
+                    </div>
+                    <ChevronRight className="h-4 w-4 text-stone-400 transition-transform group-hover:translate-x-0.5 group-hover:text-amber-700" />
+                  </Card>
+                </Link>
+
+                <Link to="/dashboard/cafe/orders" className="group block">
+                  <Card className="flex items-center justify-between border border-red-100 bg-gradient-to-br from-white to-orange-50/60 transition-all duration-200 hover:-translate-y-0.5 hover:border-orange-300 hover:shadow-md">
+                    <div className="flex items-center gap-3">
+                      <div className="relative flex h-10 w-10 items-center justify-center rounded-xl bg-orange-100 text-orange-600">
+                        <ShoppingCart className="h-5 w-5" />
+                        {data.kpis.pendingOrders > 0 && (
+                          <span className="absolute -right-1.5 -top-1.5 inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-bold text-white">
+                            {data.kpis.pendingOrders}
+                          </span>
+                        )}
+                      </div>
+                      <div>
+                        <p className="text-sm font-bold text-[#17251D]">Incoming Orders</p>
+                        <p className="text-xs text-stone-500">Check &amp; process orders</p>
+                      </div>
+                    </div>
+                    <ChevronRight className="h-4 w-4 text-stone-400 transition-transform group-hover:translate-x-0.5 group-hover:text-orange-600" />
+                  </Card>
+                </Link>
+
+                <Link to="/dashboard/student/cafe" className="group block">
+                  <Card className="flex items-center justify-between border border-emerald-100 bg-gradient-to-br from-white to-emerald-50/60 transition-all duration-200 hover:-translate-y-0.5 hover:border-emerald-300 hover:shadow-md">
+                    <div className="flex items-center gap-3">
+                      <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-100 text-emerald-700">
+                        <Coffee className="h-5 w-5" />
+                      </div>
+                      <div>
+                        <p className="text-sm font-bold text-[#17251D]">Visual Café Menu</p>
+                        <p className="text-xs text-stone-500">Preview student view</p>
+                      </div>
+                    </div>
+                    <ChevronRight className="h-4 w-4 text-stone-400 transition-transform group-hover:translate-x-0.5 group-hover:text-emerald-700" />
+                  </Card>
+                </Link>
+              </div>
+            </section>
+
             {/* KPI Grid */}
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {kpiCards.map((card) => {
