@@ -68,6 +68,34 @@ export const CafeMenuItemsPage: React.FC = () => {
   const [imageUrl, setImageUrl] = useState('');
   const [prepTime, setPrepTime] = useState('5');
   const [formError, setFormError] = useState('');
+  const [imageResults, setImageResults] = useState<
+    Array<{ id: string; url: string; thumbUrl: string; alt: string; attribution: string }>
+  >([]);
+  const [imageSearchMsg, setImageSearchMsg] = useState('');
+  const [searchingImages, setSearchingImages] = useState(false);
+
+  const handleSearchImages = async () => {
+    const q = name.trim();
+    if (q.length < 2) {
+      setImageSearchMsg('Enter an item name first to search images.');
+      return;
+    }
+    setSearchingImages(true);
+    setImageSearchMsg('');
+    try {
+      const res = await cafeMenuItemService.searchImages(q);
+      setImageResults(res.results);
+      if (!res.configured) {
+        setImageSearchMsg(res.message);
+      } else if (res.results.length === 0) {
+        setImageSearchMsg('No matching food images found.');
+      }
+    } catch {
+      setImageSearchMsg('Could not fetch online images. You can paste a URL manually.');
+    } finally {
+      setSearchingImages(false);
+    }
+  };
 
   const { data: categories = [] } = useQuery({
     queryKey: ['cafe-categories', 'ACTIVE'],
@@ -510,12 +538,74 @@ export const CafeMenuItemsPage: React.FC = () => {
             />
           </div>
 
-          <Input
-            label="Image URL (Optional)"
-            value={imageUrl}
-            onChange={(e) => setImageUrl(e.target.value)}
-            placeholder="https://..."
-          />
+          <div className="space-y-2">
+            <div className="flex items-end gap-2">
+              <div className="flex-1">
+                <Input
+                  label="Image URL (Optional)"
+                  value={imageUrl}
+                  onChange={(e) => setImageUrl(e.target.value)}
+                  placeholder="https://..."
+                />
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={handleSearchImages}
+                disabled={searchingImages}
+              >
+                {searchingImages ? 'Searching...' : 'Search Online'}
+              </Button>
+              {imageUrl && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setImageUrl('')}
+                >
+                  Remove
+                </Button>
+              )}
+            </div>
+
+            {imageUrl && (
+              <img
+                src={imageUrl}
+                alt="Selected preview"
+                className="h-28 w-full rounded-lg border border-stone-200 object-cover bg-stone-100"
+              />
+            )}
+
+            {imageSearchMsg && (
+              <p className="text-xs text-stone-500">{imageSearchMsg}</p>
+            )}
+
+            {imageResults.length > 0 && (
+              <div className="grid grid-cols-3 gap-2 pt-1">
+                {imageResults.map((img) => (
+                  <button
+                    key={img.id}
+                    type="button"
+                    onClick={() => setImageUrl(img.url)}
+                    title={img.attribution}
+                    className={`overflow-hidden rounded-lg border-2 transition-all ${
+                      imageUrl === img.url
+                        ? 'border-[#B89550]'
+                        : 'border-transparent hover:border-stone-300'
+                    }`}
+                  >
+                    <img
+                      src={img.thumbUrl}
+                      alt={img.alt}
+                      loading="lazy"
+                      className="h-16 w-full object-cover"
+                    />
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
 
           <div>
             <label

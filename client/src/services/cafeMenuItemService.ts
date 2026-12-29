@@ -121,4 +121,37 @@ export const cafeMenuItemService = {
     );
     return { deactivated: Boolean(res.data.data?.deactivated) };
   },
+
+  async searchImages(query: string): Promise<{
+    provider: 'unsplash' | 'pexels' | null;
+    configured: boolean;
+    results: Array<{
+      id: string;
+      url: string;
+      thumbUrl: string;
+      alt: string;
+      provider: 'unsplash' | 'pexels';
+      attribution: string;
+    }>;
+    message: string;
+  }> {
+    const res = await apiClient.get<
+      ApiEnvelope<{
+        provider: 'unsplash' | 'pexels' | null;
+        configured: boolean;
+        results: Array<{
+          id: string;
+          url: string;
+          thumbUrl: string;
+          alt: string;
+          provider: 'unsplash' | 'pexels';
+          attribution: string;
+        }>;
+      }>
+    >('/cafe/items/image-search', { params: { q: query } });
+    return {
+      ...res.data.data,
+      message: res.data.message,
+    };
+  },
 };
