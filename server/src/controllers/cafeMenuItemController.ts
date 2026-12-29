@@ -220,3 +220,107 @@ export const deleteCafeMenuItem = async (
     next(error);
   }
 };
+
+export interface FoodImageResult {
+  id: string;
+  url: string;
+  thumbUrl: string;
+  alt: string;
+  provider: 'unsplash' | 'pexels';
+  attribution: string;
+}
+
+export const searchFoodReferenceImages = async (
+  req: Request,
+  res: Response,
+  next: NextFunction
+) => {
+  try {
+    const query = String(req.query.q || '').trim();
+    if (query.length < 2) {
+      return next(new AppError('Search query must be at least 2 characters.', 400));
+    }
+
+    const unsplashKey = process.env.UNSPLASH_ACCESS_KEY?.trim();
+    const pexelsKey = process.env.PEXELS_API_KEY?.trim();
+
+    if (unsplashKey) {
+      const apiRes = await fetch(
+        `https://api.unsplash.com/search/photos?query=${encodeURIComponent(
+          `${query} food cafe`
+        )}&per_page=6&orientation=landscape`,
+        { headers: { Authorization: `Client-ID ${unsplashKey}` } }
+      );
+      if (!apiRes.ok) {
+        return next(new AppError('Unable to fetch images from Unsplash.', 502));
+      }
+      const data = (await apiRes.json()) as {
+        results?: Array<{
+          id: string;
+          urls: { regular: string; small: string };
+          alt_description?: string;
+          user?: { name?: string };
+        }>;
+      };
+      const results: FoodImageResult[] = (data.results || []).map((photo) => ({
+        id: photo.id,
+        url: photo.urls.regular,
+        thumbUrl: photo.urls.small,
+        alt: photo.alt_description || query,
+        provider: 'unsplash',
+        attribution: photo.user?.name ? `Photo by ${photo.user.name} on Unsplash` : 'Unsplash',
+      }));
+      return sendSuccess(res, 200, 'Food reference images retrieved', {
+        provider: 'unsplash',
+        configured: true,
+        results,
+      });
+    }
+
+    if (pexelsKey) {
+      const apiRes = await fetch(
+        `https://api.pexels.com/v1/search?query=${encodeURIComponent(
+          `${query} food cafe`
+        )}&per_page=6&orientation=landscape`,
+        { headers: { Authorization: pexelsKey } }
+      );
+      if (!apiRes.ok) {
+        return next(new AppError('Unable to fetch images from Pexels.', 502));
+      }
+      const data = (await apiRes.json()) as {
+        photos?: Array<{
+          id: number;
+          src: { large: string; medium: string };
+          alt?: string;
+          photographer?: string;
+        }>;
+      };
+      const results: FoodImageResult[] = (data.photos || []).map((photo) => ({
+        id: String(photo.id),
+        url: photo.src.large,
+        thumbUrl: photo.src.medium,
+        alt: photo.alt || query,
+        provider: 'pexels',
+        attribution: photo.photographer ? `Photo by ${photo.photographer} on Pexels` : 'Pexels',
+      }));
+      return sendSuccess(res, 200, 'Food reference images retrieved', {
+        provider: 'pexels',
+        configured: true,
+        results,
+      });
+    }
+
+    return sendSuccess(
+      res,
+      200,
+      'No image provider key configured. Set UNSPLASH_ACCESS_KEY or PEXELS_API_KEY in server/.env.',
+      {
+        provider: null,
+        configured: false,
+        results: [],
+      }
+    );
+  } catch (error) {
+    next(error);
+  }
+};

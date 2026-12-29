@@ -4,6 +4,7 @@ import {
   createCafeMenuItem,
   deleteCafeMenuItem,
   listCafeMenuItems,
+  searchFoodReferenceImages,
   updateCafeMenuItem,
 } from '../controllers/cafeMenuItemController';
 import { authenticate, authorize } from '../middleware/authMiddleware';
@@ -22,6 +23,9 @@ router.use(authenticate);
 
 // All authenticated users (including students browsing the café menu) may read menu items
 router.get('/', validate(listMenuItemsSchema), listCafeMenuItems);
+
+// Staff-only online food image search (keeps API keys server-side)
+router.get('/image-search', authorize(...CAFE_ROLES), searchFoodReferenceImages);
 
 // Only café-authorized staff/management may mutate menu items
 router.post('/', authorize(...CAFE_ROLES), validate(createMenuItemSchema), createCafeMenuItem);
