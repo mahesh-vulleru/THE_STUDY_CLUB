@@ -4,6 +4,7 @@ import {
   ClipboardList,
   Coffee,
   GraduationCap,
+  Package,
   Shield,
   ShoppingBag,
   Tags,
@@ -42,6 +43,7 @@ export const DASHBOARD_NAV_GROUPS: DashboardNavGroup[] = [
       { label: 'Menu Categories', to: '/dashboard/cafe/categories', icon: Tags },
       { label: 'Menu Items', to: '/dashboard/cafe/menu-items', icon: UtensilsCrossed },
       { label: 'Incoming Orders', to: '/dashboard/cafe/orders', icon: ClipboardList },
+      { label: 'Inventory', to: '/dashboard/cafe/inventory', icon: Package },
     ],
   },
   {

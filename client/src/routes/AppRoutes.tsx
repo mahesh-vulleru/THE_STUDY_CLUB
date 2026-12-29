@@ -23,6 +23,7 @@ import { CafeOverviewDashboard } from '../pages/dashboards/CafeOverviewDashboard
 import { CafeCategoriesPage } from '../pages/dashboards/CafeCategoriesPage';
 import { CafeMenuItemsPage } from '../pages/dashboards/CafeMenuItemsPage';
 import { CafeIncomingOrdersPage } from '../pages/dashboards/CafeIncomingOrdersPage';
+import { CafeInventoryPage } from '../pages/dashboards/CafeInventoryPage';
 import { StudentDashboard } from '../pages/dashboards/StudentDashboard';
 import { StudentMyOrdersPage } from '../pages/dashboards/StudentMyOrdersPage';
 import { StudentCafeMenuPage } from '../pages/dashboards/StudentCafeMenuPage';
@@ -64,6 +65,7 @@ export const AppRoutes: React.FC = () => {
         <Route path="/dashboard/cafe/categories" element={<CafeCategoriesPage />} />
         <Route path="/dashboard/cafe/menu-items" element={<CafeMenuItemsPage />} />
         <Route path="/dashboard/cafe/orders" element={<CafeIncomingOrdersPage />} />
+        <Route path="/dashboard/cafe/inventory" element={<CafeInventoryPage />} />
       </Route>
 
       <Route element={<ProtectedRoute allowedRoles={['STUDENT', 'STAFF', 'MANAGER', 'ADMIN', 'SUPER_ADMIN']} />}>

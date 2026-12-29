@@ -81,16 +81,16 @@ export const DashboardShell: React.FC<DashboardShellProps> = ({
   const isActivePath = (to: string) => location.pathname === to;
 
   return (
-    <div className="flex min-h-screen bg-[#F5F0E6] text-[#292B28]">
+    <div className="flex min-h-screen bg-[#FFF7ED] text-[#28170F]">
       {mobileOpen && (
         <div
-          className="fixed inset-0 z-40 bg-[#17251D]/50 md:hidden"
+          className="fixed inset-0 z-40 bg-[#28170F]/60 md:hidden"
           onClick={() => setMobileOpen(false)}
         />
       )}
 
       <aside
-        className={`fixed inset-y-0 left-0 z-50 flex flex-col bg-[#17251D] text-[#F5F0E6] transition-all duration-200 md:static md:translate-x-0 ${
+        className={`fixed inset-y-0 left-0 z-50 flex flex-col bg-[#28170F] text-[#FFF7ED] transition-all duration-200 md:static md:translate-x-0 ${
           mobileOpen ? 'translate-x-0' : '-translate-x-full'
         } ${collapsed ? 'md:w-20' : 'md:w-64'} w-64`}
       >
@@ -163,15 +163,15 @@ export const DashboardShell: React.FC<DashboardShellProps> = ({
                             to={item.to}
                             title={collapsed ? item.label : undefined}
                             onClick={() => setMobileOpen(false)}
-                            className={`flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
+                            className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-all duration-150 ${
                               active
-                                ? 'bg-[#B89550]/20 text-white'
-                                : 'text-stone-300 hover:bg-[#26382B] hover:text-white'
+                                ? 'bg-gradient-to-r from-[#F97316] to-[#EA580C] text-white shadow-sm'
+                                : 'text-stone-300 hover:bg-white/10 hover:text-white'
                             } ${collapsed ? 'justify-center' : ''}`}
                           >
                             <Icon
                               className={`h-4 w-4 shrink-0 ${
-                                active ? 'text-[#B89550]' : 'text-[#B89550]/80'
+                                active ? 'text-white' : 'text-orange-300'
                               }`}
                             />
                             {!collapsed && (
