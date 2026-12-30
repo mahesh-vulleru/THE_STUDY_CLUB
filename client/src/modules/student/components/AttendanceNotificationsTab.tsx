@@ -45,6 +45,7 @@ export const AttendanceNotificationsTab: React.FC<{ onChanged?: () => void }> = 
 }) => {
   const [attendance, setAttendance] = useState<StudentAttendanceResponse | null>(null);
   const [notifData, setNotifData] = useState<StudentNotificationsResponse | null>(null);
+  const [notifFilter, setNotifFilter] = useState<'ALL' | 'UNREAD' | 'INFO' | 'SUCCESS' | 'WARNING' | 'ALERT'>('ALL');
   const [insights, setInsights] = useState<StudentInsights | null>(null);
   const [achievements, setAchievements] = useState<StudentAchievementsResponse | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -135,6 +136,12 @@ export const AttendanceNotificationsTab: React.FC<{ onChanged?: () => void }> = 
       />
     );
   }
+
+  const filteredNotifs = notifData.notifications.filter((n) => {
+    if (notifFilter === 'ALL') return true;
+    if (notifFilter === 'UNREAD') return !n.isRead;
+    return n.type === notifFilter;
+  });
 
   return (
     <div className="space-y-8">
@@ -270,14 +277,32 @@ export const AttendanceNotificationsTab: React.FC<{ onChanged?: () => void }> = 
         </div>
 
         <div className="mt-4">
-          {notifData.notifications.length === 0 ? (
+          {notifData.notifications.length > 0 && (
+            <div className="mb-3 flex flex-wrap gap-1.5 text-xs font-medium">
+              {(['ALL', 'UNREAD', 'INFO', 'SUCCESS', 'WARNING', 'ALERT'] as const).map((f) => (
+                <button
+                  key={f}
+                  type="button"
+                  onClick={() => setNotifFilter(f)}
+                  className={`rounded-full border px-3 py-1 cursor-pointer ${
+                    notifFilter === f
+                      ? 'border-[#26382B] bg-[#26382B] text-white'
+                      : 'border-stone-300 bg-white text-stone-600 hover:bg-stone-50'
+                  }`}
+                >
+                  {f}
+                </button>
+              ))}
+            </div>
+          )}
+          {filteredNotifs.length === 0 ? (
             <EmptyState
               title="No notifications"
               description="Booking reminders, membership expiry alerts, and announcements will appear here."
             />
           ) : (
             <div className="space-y-3">
-              {notifData.notifications.map((n) => (
+              {filteredNotifs.map((n) => (
                 <div
                   key={n.id}
                   className={`flex flex-col justify-between gap-3 rounded-xl border p-4 sm:flex-row sm:items-start ${
