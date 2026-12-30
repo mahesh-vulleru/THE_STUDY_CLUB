@@ -30,7 +30,9 @@ import { Modal } from '../../components/ui/Modal';
 import { Skeleton } from '../../components/ui/Skeleton';
 import { useAuth } from '../../context/AuthContext';
 import { cafeService } from '../../services/cafeService';
+import { cafeMenuItemService } from '../../services/cafeMenuItemService';
 import { CafeOrder, cafeOrderService } from '../../services/cafeOrderService';
+import { DEFAULT_FOOD_IMAGE, resolveFoodImage } from '../../utils/foodImages';
 
 type OrderTabKey = 'NEW' | 'PREPARING' | 'READY' | 'COMPLETED';
 
@@ -95,6 +97,12 @@ export const CafeOverviewDashboard: React.FC = () => {
     queryFn: () => cafeOrderService.list({ status: orderTab, limit: 6 }),
     refetchInterval: 15_000,
     staleTime: 10_000,
+  });
+
+  const { data: menuPreview = [] } = useQuery({
+    queryKey: ['cafe-menu-preview'],
+    queryFn: () => cafeMenuItemService.list({ status: 'ACTIVE', limit: 6 }),
+    staleTime: 30_000,
   });
 
   const invalidateOrders = () => {
@@ -491,28 +499,36 @@ export const CafeOverviewDashboard: React.FC = () => {
                 )}
               </div>
 
-              {/* Today's Popular Items */}
+              {/* Today's Popular Items / Explore Our Menu */}
               <div className="rounded-2xl border border-stone-200/80 bg-white p-5 shadow-sm">
                 <div className="mb-4 flex items-center justify-between">
                   <h3 className="inline-flex items-center gap-1.5 font-serif text-xl font-bold text-[#28170F]">
                     <Flame className="h-5 w-5 text-[#F47716]" />
-                    Today&apos;s Popular Items
+                    {data.popularItems.length > 0 ? "Today's Popular Items" : 'Explore Our Menu'}
                   </h3>
+                  <Link
+                    to="/dashboard/cafe/menu-items"
+                    className="text-xs font-semibold text-[#28170F] hover:text-[#F47716]"
+                  >
+                    View All →
+                  </Link>
                 </div>
 
-                {data.popularItems.length === 0 ? (
-                  <EmptyState
-                    title="No item rankings yet"
-                    description="Top-selling items will appear here as orders are completed."
-                  />
-                ) : (
+                {data.popularItems.length > 0 ? (
                   <div className="divide-y divide-stone-100">
                     {data.popularItems.map((item) => (
                       <div key={item.name} className="flex items-center justify-between py-3">
                         <div className="flex items-center gap-3">
-                          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-orange-50 text-[#F47716]">
-                            <Coffee className="h-5 w-5" />
-                          </div>
+                          <img
+                            src={resolveFoodImage(undefined, item.name)}
+                            alt={item.name}
+                            loading="lazy"
+                            onError={(e) => {
+                              const img = e.currentTarget;
+                              if (img.src !== DEFAULT_FOOD_IMAGE) img.src = DEFAULT_FOOD_IMAGE;
+                            }}
+                            className="h-12 w-12 rounded-xl object-cover bg-stone-100"
+                          />
                           <div>
                             <p className="text-sm font-bold text-[#28170F]">{item.name}</p>
                             <p className="text-xs text-stone-500">{item.quantitySold} orders</p>
@@ -522,6 +538,62 @@ export const CafeOverviewDashboard: React.FC = () => {
                       </div>
                     ))}
                   </div>
+                ) : menuPreview.length > 0 ? (
+                  <div className="divide-y divide-stone-100">
+                    {menuPreview.map((item) => {
+                      const catName =
+                        typeof item.category === 'string' ? undefined : item.category.name;
+                      const avail = item.availabilityStatus || 'AVAILABLE';
+                      return (
+                        <Link
+                          key={item._id}
+                          to="/dashboard/cafe/menu-items"
+                          className="group flex items-center justify-between py-3 transition-colors hover:bg-orange-50/40 rounded-lg px-1"
+                        >
+                          <div className="flex items-center gap-3">
+                            <img
+                              src={resolveFoodImage(item.imageUrl, item.name, catName)}
+                              alt={item.name}
+                              loading="lazy"
+                              onError={(e) => {
+                                const img = e.currentTarget;
+                                if (img.src !== DEFAULT_FOOD_IMAGE) img.src = DEFAULT_FOOD_IMAGE;
+                              }}
+                              className="h-12 w-12 rounded-xl object-cover bg-stone-100"
+                            />
+                            <div>
+                              <p className="text-sm font-bold text-[#28170F] group-hover:text-[#F47716]">
+                                {item.name}
+                              </p>
+                              <p className="text-xs font-medium text-stone-500">
+                                {formatCurrency(item.price)}
+                              </p>
+                            </div>
+                          </div>
+                          <Badge
+                            variant={
+                              avail === 'AVAILABLE'
+                                ? 'success'
+                                : avail === 'SOLD_OUT'
+                                ? 'danger'
+                                : 'neutral'
+                            }
+                          >
+                            {avail === 'AVAILABLE'
+                              ? 'Available'
+                              : avail === 'SOLD_OUT'
+                              ? 'Sold Out'
+                              : 'Unavailable'}
+                          </Badge>
+                        </Link>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <EmptyState
+                    title="No menu items yet"
+                    description="Add menu items to showcase them here."
+                  />
                 )}
               </div>
             </div>
