@@ -53,14 +53,20 @@ export const AppRoutes: React.FC = () => {
       {/* Protected Role-Based Dashboards */}
       <Route element={<ProtectedRoute allowedRoles={['SUPER_ADMIN', 'ADMIN']} />}>
         <Route path="/dashboard/admin" element={<AdminDashboard />} />
+        <Route path="/dashboard/admin/managers" element={<ManagerDashboard />} />
+        <Route path="/dashboard/admin/staff" element={<StaffDashboard />} />
+        <Route path="/dashboard/admin/cafe" element={<CafeOverviewDashboard />} />
       </Route>
 
       <Route element={<ProtectedRoute allowedRoles={['MANAGER', 'ADMIN', 'SUPER_ADMIN']} />}>
         <Route path="/dashboard/manager" element={<ManagerDashboard />} />
+        <Route path="/dashboard/manager/staff" element={<StaffDashboard />} />
+        <Route path="/dashboard/manager/cafe" element={<CafeOverviewDashboard />} />
       </Route>
 
       <Route element={<ProtectedRoute allowedRoles={['STAFF', 'MANAGER', 'ADMIN', 'SUPER_ADMIN']} />}>
         <Route path="/dashboard/staff" element={<StaffDashboard />} />
+        <Route path="/dashboard/staff/deliveries" element={<CafeIncomingOrdersPage />} />
         <Route path="/dashboard/cafe" element={<CafeOverviewDashboard />} />
         <Route path="/dashboard/cafe/categories" element={<CafeCategoriesPage />} />
         <Route path="/dashboard/cafe/menu-items" element={<CafeMenuItemsPage />} />
