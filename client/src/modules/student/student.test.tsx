@@ -56,6 +56,10 @@ vi.mock('./studentService', () => ({
     getLockers: vi.fn(),
     reserveLocker: vi.fn(),
     cancelLocker: vi.fn(),
+    getNotes: vi.fn().mockResolvedValue([]),
+    createNote: vi.fn(),
+    toggleNote: vi.fn(),
+    deleteNote: vi.fn(),
   },
 }));
 

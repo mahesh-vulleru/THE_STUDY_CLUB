@@ -210,3 +210,15 @@ export const bookRequestIdParamSchema = z.object({
     id: z.string().regex(objectIdRegex, 'Invalid request ID'),
   }),
 });
+
+export const createNoteSchema = z.object({
+  body: z.object({
+    text: z.string().trim().min(1, 'Note text is required').max(200),
+  }),
+});
+
+export const noteIdParamSchema = z.object({
+  params: z.object({
+    id: z.string().regex(objectIdRegex, 'Invalid note ID'),
+  }),
+});
