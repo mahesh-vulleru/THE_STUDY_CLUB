@@ -11,6 +11,7 @@ import { Input } from '../../components/ui/Input';
 import { Modal } from '../../components/ui/Modal';
 import { Skeleton } from '../../components/ui/Skeleton';
 import { cafeCategoryService } from '../../services/cafeCategoryService';
+import { DEFAULT_FOOD_IMAGE, resolveFoodImage } from '../../utils/foodImages';
 import {
   CafeMenuItem,
   CafeMenuSort,
@@ -412,17 +413,18 @@ export const CafeMenuItemsPage: React.FC = () => {
             {items.map((item) => (
               <Card key={item._id} className="flex flex-col justify-between gap-4 overflow-hidden">
                 <div className="space-y-3">
-                  {item.imageUrl ? (
+                  <div className="h-40 w-full overflow-hidden rounded-lg bg-stone-100">
                     <img
-                      src={item.imageUrl}
+                      src={resolveFoodImage(item.imageUrl, item.name, getCategoryName(item.category))}
                       alt={item.name}
-                      className="h-36 w-full rounded-lg object-cover bg-stone-100"
+                      loading="lazy"
+                      onError={(e) => {
+                        const img = e.currentTarget;
+                        if (img.src !== DEFAULT_FOOD_IMAGE) img.src = DEFAULT_FOOD_IMAGE;
+                      }}
+                      className="h-full w-full object-cover"
                     />
-                  ) : (
-                    <div className="flex h-36 w-full items-center justify-center rounded-lg bg-[#F5F0E6] text-[#B89550]">
-                      <Coffee className="h-8 w-8" />
-                    </div>
-                  )}
+                  </div>
 
                   <div className="flex items-start justify-between gap-2">
                     <div>
