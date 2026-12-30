@@ -58,3 +58,21 @@ Shared profile endpoints reused from `/api/v1/users/me`.
 | Preferences | `GET` / `PATCH` | `/api/v1/student/preferences` | Reminders, expiry alerts, announcements, digest |
 | Referral Code | `GET` | `/api/v1/student/referral` | Returns student's `TSC-REF-` share code |
 | GST CSV Export | `GET` | `/api/v1/student/payments/export` | Taxable + CGST 9% + SGST 9% CSV |
+
+## Extended Endpoints (Batch 2)
+
+| Feature | Method | Path | Notes |
+| --- | --- | --- | --- |
+| Study Goals | `GET` / `PATCH` | `/api/v1/student/goals` | Daily/weekly targets + combined session hours |
+| Pomodoro Log | `POST` | `/api/v1/student/pomodoro` | Logs completed focus session |
+| Lockers | `GET` / `POST` | `/api/v1/student/lockers` | Reserve `L-01`–`L-20` (active membership required) |
+| Release Locker | `DELETE` | `/api/v1/student/lockers/:id` | Owner only |
+| Buddy Invites | `GET` | `/api/v1/student/invites` | Incoming & sent booking invites |
+| Send Invite | `POST` | `/api/v1/student/bookings/:id/invite` | Host only; notifies registered peer |
+| Respond Invite | `PATCH` | `/api/v1/student/invites/:id/respond` | `ACCEPTED` / `DECLINED` by invitee |
+| Lost & Found | `GET` / `POST` | `/api/v1/student/lost-found` | Public board; hides reporter contact info |
+| Resolve L&F | `PATCH` | `/api/v1/student/lost-found/:id/resolve` | Reporter only |
+| Book Requests | `GET` / `POST` | `/api/v1/student/library/requests` | Forces `REQUESTED` status |
+| Cancel Request | `DELETE` | `/api/v1/student/library/requests/:id` | Pending & owner only |
+| Achievements | `GET` | `/api/v1/student/achievements` | 6 milestone badges computed server-side |
+| Account Activity | `GET` | `/api/v1/student/account/activity` | `lastLoginAt` & scoped `AuditLog` entries |
