@@ -88,6 +88,8 @@ export const BookingsTab: React.FC<{ onChanged?: () => void }> = ({ onChanged })
   const [slotIndex, setSlotIndex] = useState(0);
   const [seats, setSeats] = useState<SeatAvailabilityItem[]>([]);
   const [selectedSeat, setSelectedSeat] = useState<SeatAvailabilityItem | null>(null);
+  const [onlyPower, setOnlyPower] = useState(false);
+  const [onlyQuiet, setOnlyQuiet] = useState(false);
   const [notes, setNotes] = useState('');
 
   const [scope, setScope] = useState<'upcoming' | 'past' | 'cancelled'>('upcoming');
@@ -246,6 +248,14 @@ export const BookingsTab: React.FC<{ onChanged?: () => void }> = ({ onChanged })
   const favoriteSeatIds = useMemo(
     () => new Set(favorites.map((f) => f.seat?._id)),
     [favorites]
+  );
+
+  const visibleSeats = useMemo(
+    () =>
+      seats.filter(
+        (s) => (!onlyPower || s.hasPowerOutlet) && (!onlyQuiet || s.isQuietZone)
+      ),
+    [seats, onlyPower, onlyQuiet]
   );
 
   const toggleFavorite = async (seatId: string) => {
@@ -467,6 +477,31 @@ export const BookingsTab: React.FC<{ onChanged?: () => void }> = ({ onChanged })
           </div>
         )}
 
+        <div className="mt-4 flex flex-wrap items-center gap-2 text-xs">
+          <button
+            type="button"
+            onClick={() => setOnlyPower((v) => !v)}
+            className={`inline-flex items-center gap-1 rounded-full border px-3 py-1 font-medium cursor-pointer ${
+              onlyPower
+                ? 'border-[#26382B] bg-[#26382B] text-white'
+                : 'border-stone-300 bg-white text-stone-600 hover:bg-stone-50'
+            }`}
+          >
+            <Zap className="h-3.5 w-3.5" /> Power Outlet Only
+          </button>
+          <button
+            type="button"
+            onClick={() => setOnlyQuiet((v) => !v)}
+            className={`rounded-full border px-3 py-1 font-medium cursor-pointer ${
+              onlyQuiet
+                ? 'border-[#26382B] bg-[#26382B] text-white'
+                : 'border-stone-300 bg-white text-stone-600 hover:bg-stone-50'
+            }`}
+          >
+            Quiet Zone Only
+          </button>
+        </div>
+
         <div className="mt-6">
           {spaces.length === 0 ? (
             <EmptyState
@@ -479,14 +514,14 @@ export const BookingsTab: React.FC<{ onChanged?: () => void }> = ({ onChanged })
                 <Skeleton key={i} className="h-16 w-full" />
               ))}
             </div>
-          ) : seats.length === 0 ? (
+          ) : visibleSeats.length === 0 ? (
             <EmptyState
-              title="No seats in this zone"
-              description="Try choosing another space or time slot."
+              title="No matching seats"
+              description="Try clearing filters or choosing another space or time slot."
             />
           ) : (
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 md:grid-cols-6">
-              {seats.map((seat) => {
+              {visibleSeats.map((seat) => {
                 const isSelected = selectedSeat?.id === seat.id;
                 const disabled = seat.availability !== 'AVAILABLE';
                 return (
