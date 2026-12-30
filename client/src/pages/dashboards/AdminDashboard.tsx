@@ -1,5 +1,13 @@
 import React, { useEffect, useState } from 'react';
-import { LayoutDashboard, Users, Building2, CreditCard, ShieldCheck, Settings } from 'lucide-react';
+import {
+  LayoutDashboard,
+  Users,
+  UserPlus,
+  Building2,
+  CreditCard,
+  ShieldCheck,
+  Settings,
+} from 'lucide-react';
 import { DashboardShell, NavItem } from '../../components/layout/DashboardShell';
 import { Card } from '../../components/ui/Card';
 import { Badge } from '../../components/ui/Badge';
@@ -21,6 +29,7 @@ export const AdminDashboard: React.FC = () => {
   const [selectedRange, setSelectedRange] = useState<DateRange>('Last 7 Days');
   const [activeStudents, setActiveStudents] = useState<number | null>(null);
   const [activeSubscriptions, setActiveSubscriptions] = useState<number | null>(null);
+  const [todayRegistrations, setTodayRegistrations] = useState<number | null>(null);
   const [loadingStats, setLoadingStats] = useState<boolean>(true);
   const [statsError, setStatsError] = useState<string | null>(null);
 
@@ -34,6 +43,7 @@ export const AdminDashboard: React.FC = () => {
         if (isMounted) {
           setActiveStudents(res.data?.data?.activeStudents ?? 0);
           setActiveSubscriptions(res.data?.data?.activeSubscriptions ?? 0);
+          setTodayRegistrations(res.data?.data?.todayStudentRegistrations ?? 0);
         }
       } catch {
         if (isMounted) {
@@ -107,6 +117,22 @@ export const AdminDashboard: React.FC = () => {
             <p className="mt-1 text-sm text-red-600">{statsError}</p>
           ) : (
             <p className="mt-1 font-serif text-3xl font-bold text-[#17251D]">{activeSubscriptions}</p>
+          )}
+        </Card>
+        <Card>
+          <div className="flex items-center justify-between">
+            <Badge variant="forest">Today</Badge>
+            <UserPlus className="h-4 w-4 text-[#B89550]" />
+          </div>
+          <p className="mt-3 text-sm font-medium text-stone-600">Today&apos;s Student Registrations</p>
+          {loadingStats ? (
+            <p className="mt-1 text-2xl font-bold text-stone-400">Loading...</p>
+          ) : statsError ? (
+            <p className="mt-1 text-sm text-red-600">{statsError}</p>
+          ) : (
+            <p className="mt-1 font-serif text-3xl font-bold text-[#17251D]">
+              {todayRegistrations ?? 0}
+            </p>
           )}
         </Card>
       </div>
