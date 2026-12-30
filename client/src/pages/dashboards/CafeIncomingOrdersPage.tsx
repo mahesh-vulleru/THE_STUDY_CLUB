@@ -457,6 +457,12 @@ export const CafeIncomingOrdersPage: React.FC = () => {
                           </button>
                         </span>
                         <Badge variant={getStatusVariant(order.status)}>{order.status}</Badge>
+                        <span className="rounded-full bg-stone-100 px-2 py-0.5 text-[11px] font-medium text-stone-600">
+                          {(() => {
+                            const count = order.items.reduce((sum, item) => sum + item.quantity, 0);
+                            return `${count} ${count === 1 ? 'item' : 'items'}`;
+                          })()}
+                        </span>
                         {isNew && (
                           <span className="text-[11px] font-semibold uppercase tracking-wide text-[#8a6d33]">
                             New Order
