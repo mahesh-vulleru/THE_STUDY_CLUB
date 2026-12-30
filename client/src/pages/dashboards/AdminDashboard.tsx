@@ -113,7 +113,7 @@ export const AdminDashboard: React.FC = () => {
           <Badge variant="forest">Live Metric</Badge>
           <p className="mt-3 text-sm font-medium text-stone-600">Active Students</p>
           {loadingStats ? (
-            <p className="mt-1 text-2xl font-bold text-stone-400">Loading...</p>
+            <div className="mt-2 h-8 w-20 animate-pulse rounded bg-stone-200" aria-label="Loading" />
           ) : statsError ? (
             <p className="mt-1 text-sm text-red-600">{statsError}</p>
           ) : (
@@ -124,7 +124,7 @@ export const AdminDashboard: React.FC = () => {
           <Badge variant="gold">Live Metric</Badge>
           <p className="mt-3 text-sm font-medium text-stone-600">Active Subscriptions</p>
           {loadingStats ? (
-            <p className="mt-1 text-2xl font-bold text-stone-400">Loading...</p>
+            <div className="mt-2 h-8 w-20 animate-pulse rounded bg-stone-200" aria-label="Loading" />
           ) : statsError ? (
             <p className="mt-1 text-sm text-red-600">{statsError}</p>
           ) : (
@@ -135,7 +135,7 @@ export const AdminDashboard: React.FC = () => {
           <Badge variant="neutral">Live Metric</Badge>
           <p className="mt-3 text-sm font-medium text-stone-600">Today&apos;s Bookings</p>
           {loadingStats ? (
-            <p className="mt-1 text-2xl font-bold text-stone-400">Loading...</p>
+            <div className="mt-2 h-8 w-20 animate-pulse rounded bg-stone-200" aria-label="Loading" />
           ) : statsError ? (
             <p className="mt-1 text-sm text-red-600">{statsError}</p>
           ) : (
@@ -146,7 +146,7 @@ export const AdminDashboard: React.FC = () => {
           <Badge variant="forest">Live Metric</Badge>
           <p className="mt-3 text-sm font-medium text-stone-600">Workspace Occupancy</p>
           {loadingStats ? (
-            <p className="mt-1 text-2xl font-bold text-stone-400">Loading...</p>
+            <div className="mt-2 h-8 w-20 animate-pulse rounded bg-stone-200" aria-label="Loading" />
           ) : statsError ? (
             <p className="mt-1 text-sm text-red-600">{statsError}</p>
           ) : (
@@ -157,7 +157,7 @@ export const AdminDashboard: React.FC = () => {
           <Badge variant="gold">Live Metric</Badge>
           <p className="mt-3 text-sm font-medium text-stone-600">Collections</p>
           {loadingStats ? (
-            <p className="mt-1 text-2xl font-bold text-stone-400">Loading...</p>
+            <div className="mt-2 h-8 w-20 animate-pulse rounded bg-stone-200" aria-label="Loading" />
           ) : statsError ? (
             <p className="mt-1 text-sm text-red-600">{statsError}</p>
           ) : (
@@ -173,7 +173,7 @@ export const AdminDashboard: React.FC = () => {
           </div>
           <p className="mt-3 text-sm font-medium text-stone-600">Today&apos;s Student Registrations</p>
           {loadingStats ? (
-            <p className="mt-1 text-2xl font-bold text-stone-400">Loading...</p>
+            <div className="mt-2 h-8 w-20 animate-pulse rounded bg-stone-200" aria-label="Loading" />
           ) : statsError ? (
             <p className="mt-1 text-sm text-red-600">{statsError}</p>
           ) : (
@@ -192,7 +192,7 @@ export const AdminDashboard: React.FC = () => {
             </div>
             <p className="mt-3 text-sm font-medium text-stone-600">Pending Membership Approvals</p>
             {loadingStats ? (
-              <p className="mt-1 text-2xl font-bold text-stone-400">Loading...</p>
+              <div className="mt-2 h-8 w-20 animate-pulse rounded bg-stone-200" aria-label="Loading" />
             ) : statsError ? (
               <p className="mt-1 text-sm text-red-600">{statsError}</p>
             ) : (
