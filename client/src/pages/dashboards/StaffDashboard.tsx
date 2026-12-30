@@ -2,6 +2,12 @@ import React from 'react';
 import { LayoutDashboard, QrCode, Armchair, Coffee } from 'lucide-react';
 import { DashboardShell, NavItem } from '../../components/layout/DashboardShell';
 import { StaffOperationsOverview } from '../../modules/operations/StaffOperationsOverview';
+import { BookingReferenceSearch } from '../../modules/operations/BookingReferenceSearch';
+import { MemberSearchSection } from '../../modules/operations/MemberSearchSection';
+import { UpcomingBookingsTable } from '../../modules/operations/UpcomingBookingsTable';
+import { StudentArrivalsSection } from '../../modules/operations/StudentArrivalsSection';
+import { OccupancySummarySection } from '../../modules/operations/OccupancySummarySection';
+import { AttendanceHistorySection } from '../../modules/operations/AttendanceHistorySection';
 
 const staffNav: NavItem[] = [
   { label: 'Front Desk', to: '/dashboard/staff', icon: LayoutDashboard },
@@ -12,6 +18,14 @@ const staffNav: NavItem[] = [
 
 export const StaffDashboard: React.FC = () => (
   <DashboardShell title="Staff Front Desk" roleLabel="Staff Member" navItems={staffNav}>
-    <StaffOperationsOverview />
+    <div className="space-y-8">
+      <StaffOperationsOverview />
+      <BookingReferenceSearch />
+      <MemberSearchSection />
+      <OccupancySummarySection />
+      <UpcomingBookingsTable />
+      <StudentArrivalsSection />
+      <AttendanceHistorySection />
+    </div>
   </DashboardShell>
 );

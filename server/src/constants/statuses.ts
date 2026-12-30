@@ -34,6 +34,11 @@ export const BOOKING_STATUS = {
   NO_SHOW: 'NO_SHOW',
 } as const;
 
+export const CHECK_IN_STATUS = {
+  ACTIVE: 'ACTIVE',
+  COMPLETED: 'COMPLETED',
+} as const;
+
 export const PAYMENT_STATUS = {
   PENDING: 'PENDING',
   PAID: 'PAID',
