@@ -1,7 +1,8 @@
 import { NextFunction, Response } from 'express';
 import { ROLES } from '../constants/roles';
-import { SUBSCRIPTION_STATUS } from '../constants/statuses';
+import { BOOKING_STATUS, SUBSCRIPTION_STATUS } from '../constants/statuses';
 import { AuthRequest } from '../middleware/authMiddleware';
+import { Booking } from '../models/Booking';
 import { Subscription } from '../models/Subscription';
 import { User } from '../models/User';
 import { sendSuccess } from '../utils/apiResponse';
@@ -14,8 +15,10 @@ export const getOverviewStats = async (
   try {
     const todayStart = new Date();
     todayStart.setHours(0, 0, 0, 0);
+    const tomorrowStart = new Date(todayStart);
+    tomorrowStart.setDate(tomorrowStart.getDate() + 1);
 
-    const [activeStudents, activeSubscriptions, todayStudentRegistrations, pendingMembershipApprovals] =
+    const [activeStudents, activeSubscriptions, todayStudentRegistrations, pendingMembershipApprovals, todayBookings] =
       await Promise.all([
         User.countDocuments({
           role: ROLES.STUDENT,
@@ -31,6 +34,10 @@ export const getOverviewStats = async (
         Subscription.countDocuments({
           status: SUBSCRIPTION_STATUS.PENDING,
         }),
+        Booking.countDocuments({
+          startTime: { $gte: todayStart, $lt: tomorrowStart },
+          status: { $ne: BOOKING_STATUS.CANCELLED },
+        }),
       ]);
 
     return sendSuccess(res, 200, 'Admin overview stats fetched successfully.', {
@@ -38,6 +45,7 @@ export const getOverviewStats = async (
       activeSubscriptions,
       todayStudentRegistrations,
       pendingMembershipApprovals,
+      todayBookings,
     });
   } catch (err) {
     next(err);

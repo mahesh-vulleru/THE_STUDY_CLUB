@@ -4,8 +4,10 @@ import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import app from '../src/app';
 import { ROLES } from '../src/constants/roles';
-import { SUBSCRIPTION_STATUS } from '../src/constants/statuses';
+import { BOOKING_STATUS, SPACE_CATEGORIES, SUBSCRIPTION_STATUS } from '../src/constants/statuses';
+import { Booking } from '../src/models/Booking';
 import { Membership } from '../src/models/Membership';
+import { Space } from '../src/models/Space';
 import { Subscription } from '../src/models/Subscription';
 import { User } from '../src/models/User';
 import { generateAccessToken } from '../src/services/authService';
@@ -27,6 +29,8 @@ beforeEach(async () => {
     User.deleteMany({}),
     Subscription.deleteMany({}),
     Membership.deleteMany({}),
+    Booking.deleteMany({}),
+    Space.deleteMany({}),
   ]);
 });
 
@@ -116,6 +120,41 @@ describe('GET /api/v1/admin/overview', () => {
       },
     ]);
 
+    const space = await Space.create({
+      name: 'Main Reading Room',
+      category: SPACE_CATEGORIES.READING_LIBRARY,
+      capacity: 20,
+    });
+
+    const todayNoon = new Date();
+    todayNoon.setHours(12, 0, 0, 0);
+    const tomorrowNoon = new Date(todayNoon);
+    tomorrowNoon.setDate(tomorrowNoon.getDate() + 1);
+
+    await Booking.create([
+      {
+        user: admin._id,
+        space: space._id,
+        startTime: todayNoon,
+        endTime: new Date(todayNoon.getTime() + 3600000),
+        status: BOOKING_STATUS.CONFIRMED,
+      },
+      {
+        user: admin._id,
+        space: space._id,
+        startTime: todayNoon,
+        endTime: new Date(todayNoon.getTime() + 3600000),
+        status: BOOKING_STATUS.CANCELLED,
+      },
+      {
+        user: admin._id,
+        space: space._id,
+        startTime: tomorrowNoon,
+        endTime: new Date(tomorrowNoon.getTime() + 3600000),
+        status: BOOKING_STATUS.CONFIRMED,
+      },
+    ]);
+
     const token = generateAccessToken(admin);
     const res = await request(app)
       .get('/api/v1/admin/overview')
@@ -125,5 +164,6 @@ describe('GET /api/v1/admin/overview', () => {
     expect(res.body.success).toBe(true);
     expect(res.body.data.activeStudents).toBe(2);
     expect(res.body.data.activeSubscriptions).toBe(1);
+    expect(res.body.data.todayBookings).toBe(1);
   });
 });
