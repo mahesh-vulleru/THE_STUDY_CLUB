@@ -32,6 +32,7 @@ import { FeedbackTab } from '../../modules/student/components/FeedbackTab';
 import { FocusTab } from '../../modules/student/components/FocusTab';
 import { LockersTab } from '../../modules/student/components/LockersTab';
 import { LibraryTab } from '../../modules/student/components/LibraryTab';
+import { QuickJumpBar } from '../../modules/student/components/QuickJumpBar';
 import { ProfileTab } from '../../modules/student/components/ProfileTab';
 
 const studentNav: NavItem[] = [
@@ -191,23 +192,26 @@ export const StudentDashboard: React.FC = () => {
 
   return (
     <DashboardShell title="Student Workspace" roleLabel="Student Member" navItems={studentNav}>
-      <div className="mb-6">
-        <h2 className="font-serif text-2xl font-bold text-[#17251D]">
-          Welcome, {user?.fullName}
-        </h2>
-        <p className="text-sm text-stone-600">
-          {activeTab === 'bookings'
-            ? 'Browse zones, reserve seats, and manage your bookings.'
-            : activeTab === 'membership'
-              ? 'Browse plans, check your current subscription, and view renewal history.'
-              : activeTab === 'payments'
-                ? 'Review transactions, download receipts, or reach billing support.'
-                : activeTab === 'activity'
-                  ? 'Track your check-in history and manage notifications.'
-                  : activeTab === 'profile'
-                    ? 'Manage your personal details and account status.'
-                    : 'Your Space. Your Focus. Your Future.'}
-        </p>
+      <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h2 className="font-serif text-2xl font-bold text-[#17251D]">
+            Welcome, {user?.fullName}
+          </h2>
+          <p className="text-sm text-stone-600">
+            {activeTab === 'bookings'
+              ? 'Browse zones, reserve seats, and manage your bookings.'
+              : activeTab === 'membership'
+                ? 'Browse plans, check your current subscription, and view renewal history.'
+                : activeTab === 'payments'
+                  ? 'Review transactions, download receipts, or reach billing support.'
+                  : activeTab === 'activity'
+                    ? 'Track your check-in history and manage notifications.'
+                    : activeTab === 'profile'
+                      ? 'Manage your personal details and account status.'
+                      : 'Your Space. Your Focus. Your Future.'}
+          </p>
+        </div>
+        <QuickJumpBar onSelect={handleNavigateTab} />
       </div>
 
       {activeTab === 'bookings' ? (
