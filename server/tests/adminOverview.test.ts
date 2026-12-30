@@ -4,9 +4,10 @@ import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import app from '../src/app';
 import { ROLES } from '../src/constants/roles';
-import { BOOKING_STATUS, SPACE_CATEGORIES, SUBSCRIPTION_STATUS } from '../src/constants/statuses';
+import { BOOKING_STATUS, SEAT_STATUS, SPACE_CATEGORIES, SUBSCRIPTION_STATUS } from '../src/constants/statuses';
 import { Booking } from '../src/models/Booking';
 import { Membership } from '../src/models/Membership';
+import { Seat } from '../src/models/Seat';
 import { Space } from '../src/models/Space';
 import { Subscription } from '../src/models/Subscription';
 import { User } from '../src/models/User';
@@ -30,6 +31,7 @@ beforeEach(async () => {
     Subscription.deleteMany({}),
     Membership.deleteMany({}),
     Booking.deleteMany({}),
+    Seat.deleteMany({}),
     Space.deleteMany({}),
   ]);
 });
@@ -155,6 +157,12 @@ describe('GET /api/v1/admin/overview', () => {
       },
     ]);
 
+    await Seat.create([
+      { space: space._id, seatCode: 'A1', status: SEAT_STATUS.OCCUPIED },
+      { space: space._id, seatCode: 'A2', status: SEAT_STATUS.AVAILABLE },
+      { space: space._id, seatCode: 'A3', status: SEAT_STATUS.MAINTENANCE },
+    ]);
+
     const token = generateAccessToken(admin);
     const res = await request(app)
       .get('/api/v1/admin/overview')
@@ -165,5 +173,6 @@ describe('GET /api/v1/admin/overview', () => {
     expect(res.body.data.activeStudents).toBe(2);
     expect(res.body.data.activeSubscriptions).toBe(1);
     expect(res.body.data.todayBookings).toBe(1);
+    expect(res.body.data.workspaceOccupancy).toBe(50);
   });
 });
