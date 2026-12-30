@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Armchair, Bell, Calendar, CalendarPlus, CheckCircle2, Clock, Star, Users, Zap } from 'lucide-react';
+import { Armchair, Bell, Calendar, CalendarPlus, CheckCircle2, Clock, Copy, Star, Users, Zap } from 'lucide-react';
 import { Card } from '../../../components/ui/Card';
 import { Badge } from '../../../components/ui/Badge';
 import { Button } from '../../../components/ui/Button';
@@ -601,9 +601,14 @@ export const BookingsTab: React.FC<{ onChanged?: () => void }> = ({ onChanged })
                 >
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-mono text-xs font-semibold text-stone-500">
-                        {b.reference}
-                      </span>
+                      <button
+                        type="button"
+                        onClick={() => navigator.clipboard?.writeText(b.reference)}
+                        title="Copy booking reference"
+                        className="inline-flex items-center gap-1 font-mono text-xs font-semibold text-stone-500 hover:text-[#17251D] cursor-pointer"
+                      >
+                        {b.reference} <Copy className="h-3 w-3" />
+                      </button>
                       <Badge variant={bookingBadge(b.status)}>{b.status}</Badge>
                     </div>
                     <p className="mt-1 font-semibold text-[#17251D]">
