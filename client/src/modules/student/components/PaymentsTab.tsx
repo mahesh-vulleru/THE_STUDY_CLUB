@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Download, Eye, HelpCircle, LifeBuoy, Printer, Receipt } from 'lucide-react';
+import { Copy, Download, Eye, HelpCircle, LifeBuoy, Printer, Receipt } from 'lucide-react';
 import { Card } from '../../../components/ui/Card';
 import { Badge } from '../../../components/ui/Badge';
 import { Button } from '../../../components/ui/Button';
@@ -245,7 +245,18 @@ export const PaymentsTab: React.FC = () => {
                         <Badge variant={statusVariant(p.status)}>{p.status}</Badge>
                       </td>
                       <td className="py-3 pr-4 font-mono text-xs text-stone-600">
-                        {p.transactionRef || '—'}
+                        {p.transactionRef ? (
+                          <button
+                            type="button"
+                            onClick={() => navigator.clipboard?.writeText(p.transactionRef!)}
+                            title="Copy transaction reference"
+                            className="inline-flex items-center gap-1 hover:text-[#17251D] cursor-pointer"
+                          >
+                            {p.transactionRef} <Copy className="h-3 w-3" />
+                          </button>
+                        ) : (
+                          '—'
+                        )}
                       </td>
                       <td className="py-3 text-right">
                         <div className="inline-flex items-center gap-2">
