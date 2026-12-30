@@ -92,21 +92,18 @@ export const StudentDashboard: React.FC = () => {
     setBookingLoading(true);
     setBookingError(false);
     try {
-      const bookings = await studentService.getBookings();
+      const bookings = await studentService.getBookings('upcoming');
       const now = Date.now();
-      const list = Array.isArray(bookings)
-        ? bookings
-        : (bookings as { bookings?: Array<Record<string, unknown>> })?.bookings || [];
-      const upcoming = list
-        .filter((b: Record<string, unknown>) => {
+      const upcoming = bookings
+        .filter((b) => {
           const st = String(b.status || '').toUpperCase();
           const start = b.startTime ? new Date(String(b.startTime)).getTime() : 0;
           return st === 'CONFIRMED' && start >= now;
         })
         .sort(
-          (a: Record<string, unknown>, b: Record<string, unknown>) =>
+          (a, b) =>
             new Date(String(a.startTime)).getTime() - new Date(String(b.startTime)).getTime()
-        )[0] as Record<string, unknown> | undefined;
+        )[0];
 
       if (upcoming) {
         const space = upcoming.space as { name?: string } | undefined;
