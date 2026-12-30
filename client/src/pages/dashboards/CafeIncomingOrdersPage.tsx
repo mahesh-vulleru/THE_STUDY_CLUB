@@ -5,6 +5,7 @@ import {
   Check,
   ClipboardList,
   Coffee,
+  Copy,
   Eye,
   MapPin,
   RefreshCw,
@@ -144,6 +145,19 @@ export const CafeIncomingOrdersPage: React.FC = () => {
   const [rejectionReason, setRejectionReason] = useState('');
   const [actionError, setActionError] = useState('');
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [copiedOrderId, setCopiedOrderId] = useState<string | null>(null);
+
+  const handleCopyOrderId = async (orderNumber: string) => {
+    try {
+      await navigator.clipboard.writeText(orderNumber);
+      setCopiedOrderId(orderNumber);
+      window.setTimeout(() => {
+        setCopiedOrderId((prev) => (prev === orderNumber ? null : prev));
+      }, 1500);
+    } catch {
+      setFeedback({ type: 'error', text: 'Could not copy order ID to clipboard.' });
+    }
+  };
 
   const { data, isLoading, isFetching, isError, error, refetch } = useQuery({
     queryKey: ['cafe-incoming-orders', statusTab, search],
@@ -350,13 +364,24 @@ export const CafeIncomingOrdersPage: React.FC = () => {
           <div className="relative w-full lg:w-72">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-400" />
             <input
-              type="search"
+              type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search order ID or student..."
               aria-label="Search orders"
-              className="w-full rounded-lg border border-stone-300 bg-white py-2 pl-9 pr-3 text-sm text-[#292B28] focus:border-[#26382B] focus:outline-none focus:ring-2 focus:ring-[#26382B]/20"
+              className="w-full rounded-lg border border-stone-300 bg-white py-2 pl-9 pr-8 text-sm text-[#292B28] focus:border-[#26382B] focus:outline-none focus:ring-2 focus:ring-[#26382B]/20"
             />
+            {search && (
+              <button
+                type="button"
+                onClick={() => setSearch('')}
+                aria-label="Clear order search"
+                title="Clear search"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-0.5 text-stone-400 hover:bg-stone-100 hover:text-stone-700"
+              >
+                <XCircle className="h-4 w-4" />
+              </button>
+            )}
           </div>
         </Card>
 
@@ -426,10 +451,29 @@ export const CafeIncomingOrdersPage: React.FC = () => {
                   <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
                     <div className="space-y-1.5">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-mono text-sm font-bold text-[#17251D]">
+                        <span className="inline-flex items-center gap-1.5 font-mono text-sm font-bold text-[#17251D]">
                           #{order.orderNumber}
+                          <button
+                            type="button"
+                            onClick={() => handleCopyOrderId(order.orderNumber)}
+                            aria-label={`Copy order ID ${order.orderNumber}`}
+                            title="Copy order ID"
+                            className="rounded p-0.5 text-stone-400 transition-colors hover:bg-stone-100 hover:text-[#17251D]"
+                          >
+                            {copiedOrderId === order.orderNumber ? (
+                              <Check className="h-3.5 w-3.5 text-emerald-600" />
+                            ) : (
+                              <Copy className="h-3.5 w-3.5" />
+                            )}
+                          </button>
                         </span>
                         <Badge variant={getStatusVariant(order.status)}>{order.status}</Badge>
+                        <span className="rounded-full bg-stone-100 px-2 py-0.5 text-[11px] font-medium text-stone-600">
+                          {(() => {
+                            const count = order.items.reduce((sum, item) => sum + item.quantity, 0);
+                            return `${count} ${count === 1 ? 'item' : 'items'}`;
+                          })()}
+                        </span>
                         {isNew && (
                           <span className="text-[11px] font-semibold uppercase tracking-wide text-[#8a6d33]">
                             New Order

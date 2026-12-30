@@ -12,3 +12,5 @@ export { AuditLog } from './AuditLog';
 export { CafeCategory } from './CafeCategory';
 export { CafeMenuItem } from './CafeMenuItem';
 export { CafeOrder } from './CafeOrder';
+export { CafeInventoryItem } from './CafeInventoryItem';
+export { CafeInventoryTransaction } from './CafeInventoryTransaction';
