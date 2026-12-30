@@ -46,6 +46,20 @@ const formatDateTime = (value: string) =>
     timeStyle: 'short',
   });
 
+const formatCountdown = (startIso: string, endIso: string) => {
+  const now = Date.now();
+  const start = new Date(startIso).getTime();
+  const end = new Date(endIso).getTime();
+  if (now >= start && now <= end) return 'In progress now';
+  const diffMins = Math.round((start - now) / 60000);
+  if (diffMins <= 0) return 'Starting soon';
+  if (diffMins < 60) return `Starts in ${diffMins}m`;
+  const hrs = Math.floor(diffMins / 60);
+  if (hrs < 24) return `Starts in ${hrs}h ${diffMins % 60}m`;
+  const days = Math.floor(hrs / 24);
+  return `Starts in ${days}d ${hrs % 24}h`;
+};
+
 const formatCurrency = (amount: number, currency = 'INR') =>
   new Intl.NumberFormat('en-IN', {
     style: 'currency',
@@ -142,6 +156,9 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
               </h3>
               <p className="mt-1 text-sm text-stone-600">
                 {formatDateTime(data.nextBooking.startTime)}
+              </p>
+              <p className="mt-1 text-xs font-semibold text-[#26382B]">
+                {formatCountdown(data.nextBooking.startTime, data.nextBooking.endTime)}
               </p>
             </>
           ) : (
