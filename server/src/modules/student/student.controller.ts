@@ -643,3 +643,43 @@ export const getAccountActivity = async (req: AuthRequest, res: Response, next: 
     next(err);
   }
 };
+
+export const getNotes = async (req: AuthRequest, res: Response, next: NextFunction) => {
+  try {
+    if (!req.user?.id) return next(new AppError('Authentication required.', 401));
+    const notes = await studentService.getStudentNotes(req.user.id);
+    return sendSuccess(res, 200, 'Notes fetched.', { notes });
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const createNote = async (req: AuthRequest, res: Response, next: NextFunction) => {
+  try {
+    if (!req.user?.id) return next(new AppError('Authentication required.', 401));
+    const note = await studentService.createStudentNote(req.user.id, req.body.text);
+    return sendSuccess(res, 201, 'Note added.', { note });
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const toggleNote = async (req: AuthRequest, res: Response, next: NextFunction) => {
+  try {
+    if (!req.user?.id) return next(new AppError('Authentication required.', 401));
+    const note = await studentService.toggleStudentNote(req.user.id, req.params.id);
+    return sendSuccess(res, 200, 'Note updated.', { note });
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const deleteNote = async (req: AuthRequest, res: Response, next: NextFunction) => {
+  try {
+    if (!req.user?.id) return next(new AppError('Authentication required.', 401));
+    const result = await studentService.deleteStudentNote(req.user.id, req.params.id);
+    return sendSuccess(res, 200, 'Note deleted.', result);
+  } catch (err) {
+    next(err);
+  }
+};

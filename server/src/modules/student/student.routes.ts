@@ -12,6 +12,7 @@ import {
   createBookRequestSchema,
   createInviteSchema,
   createLostFoundSchema,
+  createNoteSchema,
   createReviewSchema,
   createSubscriptionSchema,
   createTicketSchema,
@@ -20,6 +21,7 @@ import {
   lockerIdParamSchema,
   logPomodoroSchema,
   lostFoundIdParamSchema,
+  noteIdParamSchema,
   notificationIdParamSchema,
   paymentIdParamSchema,
   rescheduleBookingSchema,
@@ -118,5 +120,10 @@ router.delete('/library/requests/:id', validate(bookRequestIdParamSchema), stude
 
 router.get('/achievements', studentController.getAchievements);
 router.get('/account/activity', studentController.getAccountActivity);
+
+router.get('/notes', studentController.getNotes);
+router.post('/notes', validate(createNoteSchema), studentController.createNote);
+router.patch('/notes/:id/toggle', validate(noteIdParamSchema), studentController.toggleNote);
+router.delete('/notes/:id', validate(noteIdParamSchema), studentController.deleteNote);
 
 export default router;

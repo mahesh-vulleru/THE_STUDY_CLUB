@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { CheckCircle2, Pause, Play, RotateCcw, Target, Timer } from 'lucide-react';
+import { CheckCircle2, Pause, Play, Plus, RotateCcw, StickyNote, Target, Timer, Trash2 } from 'lucide-react';
 import { Card } from '../../../components/ui/Card';
 import { Badge } from '../../../components/ui/Badge';
 import { Button } from '../../../components/ui/Button';
@@ -7,7 +7,7 @@ import { Input } from '../../../components/ui/Input';
 import { Skeleton } from '../../../components/ui/Skeleton';
 import { ErrorState } from '../../../components/ui/ErrorState';
 import { studentService } from '../studentService';
-import { StudyGoalsProgress } from '../types';
+import { StudyGoalsProgress, StudyNoteItem } from '../types';
 
 const PRESETS = [
   { label: '25m Focus', mins: 25 },
@@ -29,6 +29,34 @@ export const FocusTab: React.FC = () => {
   const [isRunning, setIsRunning] = useState(false);
   const [sessionLabel, setSessionLabel] = useState('');
   const [logMsg, setLogMsg] = useState<string | null>(null);
+  const [notes, setNotes] = useState<StudyNoteItem[]>([]);
+  const [noteText, setNoteText] = useState('');
+
+  const loadNotes = useCallback(async () => {
+    try {
+      setNotes(await studentService.getNotes());
+    } catch {
+      setNotes([]);
+    }
+  }, []);
+
+  const handleAddNote = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!noteText.trim()) return;
+    await studentService.createNote(noteText.trim());
+    setNoteText('');
+    await loadNotes();
+  };
+
+  const handleToggleNote = async (id: string) => {
+    await studentService.toggleNote(id);
+    await loadNotes();
+  };
+
+  const handleDeleteNote = async (id: string) => {
+    await studentService.deleteNote(id);
+    await loadNotes();
+  };
 
   const loadGoals = useCallback(async () => {
     setIsLoading(true);
@@ -50,7 +78,8 @@ export const FocusTab: React.FC = () => {
 
   useEffect(() => {
     loadGoals();
-  }, [loadGoals]);
+    loadNotes();
+  }, [loadGoals, loadNotes]);
 
   useEffect(() => {
     if (!isRunning) return;
@@ -250,6 +279,53 @@ export const FocusTab: React.FC = () => {
             </ul>
           </Card>
         )}
+
+        {/* Quick Study Notes / Checklist */}
+        <Card>
+          <h4 className="flex items-center gap-2 font-serif text-lg font-bold text-[#17251D]">
+            <StickyNote className="h-4 w-4 text-[#B89550]" /> Quick Study Notes
+          </h4>
+          <form onSubmit={handleAddNote} className="mt-3 flex gap-2">
+            <input
+              type="text"
+              value={noteText}
+              onChange={(e) => setNoteText(e.target.value)}
+              placeholder="Add a quick task or note..."
+              maxLength={200}
+              className="flex-1 rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm"
+            />
+            <Button type="submit" size="sm">
+              <Plus className="h-4 w-4" /> Add
+            </Button>
+          </form>
+          {notes.length > 0 && (
+            <ul className="mt-3 divide-y divide-stone-100 text-sm">
+              {notes.map((n) => (
+                <li key={n.id} className="flex items-center justify-between gap-2 py-2">
+                  <label className="flex flex-1 cursor-pointer items-center gap-2">
+                    <input
+                      type="checkbox"
+                      checked={n.isDone}
+                      onChange={() => handleToggleNote(n.id)}
+                      className="h-4 w-4 rounded accent-[#26382B]"
+                    />
+                    <span className={n.isDone ? 'text-stone-400 line-through' : 'text-[#17251D]'}>
+                      {n.text}
+                    </span>
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteNote(n.id)}
+                    className="text-stone-400 hover:text-red-600 cursor-pointer"
+                    aria-label="Delete note"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
       </div>
     </div>
   );

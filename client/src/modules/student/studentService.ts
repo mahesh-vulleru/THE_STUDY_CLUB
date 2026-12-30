@@ -27,6 +27,7 @@ import {
   StudentSpace,
   StudentSubscriptionItem,
   StudyGoalsProgress,
+  StudyNoteItem,
   SupportTicketItem,
   UpdateProfilePayload,
   WaitlistEntryItem,
@@ -438,5 +439,26 @@ export const studentService = {
       '/student/account/activity'
     );
     return res.data.data.activity;
+  },
+
+  async getNotes(): Promise<StudyNoteItem[]> {
+    const res = await apiClient.get<ApiEnvelope<{ notes: StudyNoteItem[] }>>('/student/notes');
+    return res.data.data.notes;
+  },
+
+  async createNote(text: string): Promise<StudyNoteItem> {
+    const res = await apiClient.post<ApiEnvelope<{ note: StudyNoteItem }>>('/student/notes', { text });
+    return res.data.data.note;
+  },
+
+  async toggleNote(id: string): Promise<{ id: string; isDone: boolean }> {
+    const res = await apiClient.patch<ApiEnvelope<{ note: { id: string; isDone: boolean } }>>(
+      `/student/notes/${id}/toggle`
+    );
+    return res.data.data.note;
+  },
+
+  async deleteNote(id: string): Promise<void> {
+    await apiClient.delete(`/student/notes/${id}`);
   },
 };

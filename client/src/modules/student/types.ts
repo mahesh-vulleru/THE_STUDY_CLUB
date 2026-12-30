@@ -435,3 +435,10 @@ export interface StudentAccountActivity {
     createdAt: string;
   }>;
 }
+
+export interface StudyNoteItem {
+  id: string;
+  text: string;
+  isDone: boolean;
+  createdAt: string;
+}

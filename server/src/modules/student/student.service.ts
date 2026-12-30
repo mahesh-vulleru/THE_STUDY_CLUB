@@ -29,6 +29,7 @@ import { LOCKER_CODES, LockerReservation } from './lockerReservation.model';
 import { LostFoundItem } from './lostFound.model';
 import { PromoCode } from './promoCode.model';
 import { PomodoroSession, StudyGoal } from './studyGoal.model';
+import { StudyNote } from './studyNote.model';
 import { StudentPreference } from './studentPreference.model';
 import { SupportTicket } from './supportTicket.model';
 import { WaitlistEntry } from './waitlist.model';
@@ -1838,4 +1839,48 @@ export const getStudentAccountActivity = async (userId: string) => {
       createdAt: l.createdAt,
     })),
   };
+};
+
+export const getStudentNotes = async (userId: string) => {
+  const notes = await StudyNote.find({ user: new Types.ObjectId(userId) })
+    .sort({ isDone: 1, createdAt: -1 })
+    .limit(50);
+
+  return notes.map((n) => ({
+    id: n._id.toString(),
+    text: n.text,
+    isDone: n.isDone,
+    createdAt: n.createdAt,
+  }));
+};
+
+export const createStudentNote = async (userId: string, text: string) => {
+  const note = await StudyNote.create({
+    user: new Types.ObjectId(userId),
+    text: text.trim(),
+    isDone: false,
+  });
+  return {
+    id: note._id.toString(),
+    text: note.text,
+    isDone: note.isDone,
+    createdAt: note.createdAt,
+  };
+};
+
+export const toggleStudentNote = async (userId: string, id: string) => {
+  const note = await StudyNote.findOne({ _id: id, user: new Types.ObjectId(userId) });
+  if (!note) throw new AppError('Note not found.', 404);
+  note.isDone = !note.isDone;
+  await note.save();
+  return { id: note._id.toString(), isDone: note.isDone };
+};
+
+export const deleteStudentNote = async (userId: string, id: string) => {
+  const deleted = await StudyNote.findOneAndDelete({
+    _id: id,
+    user: new Types.ObjectId(userId),
+  });
+  if (!deleted) throw new AppError('Note not found.', 404);
+  return { id: deleted._id.toString(), deleted: true };
 };
