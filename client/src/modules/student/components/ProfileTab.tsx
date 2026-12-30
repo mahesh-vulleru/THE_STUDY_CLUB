@@ -1,13 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { CheckCircle2, KeyRound, ShieldCheck } from 'lucide-react';
+import { Bell, CheckCircle2, History, KeyRound, ShieldCheck } from 'lucide-react';
 import { Card } from '../../../components/ui/Card';
 import { Badge } from '../../../components/ui/Badge';
 import { Button } from '../../../components/ui/Button';
 import { Input } from '../../../components/ui/Input';
 import { useAuth } from '../../../context/AuthContext';
 import { studentService } from '../studentService';
-import { StudentOverview } from '../types';
+import { StudentAccountActivity, StudentOverview, StudentPreferences } from '../types';
 
 interface ProfileTabProps {
   overview: StudentOverview | null;
@@ -24,6 +24,29 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({ overview }) => {
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
+  const [prefs, setPrefs] = useState<StudentPreferences>({
+    bookingReminders: true,
+    expiryAlerts: true,
+    announcements: true,
+    emailDigest: false,
+  });
+  const [activity, setActivity] = useState<StudentAccountActivity | null>(null);
+
+  useEffect(() => {
+    studentService.getPreferences().then(setPrefs).catch(() => {});
+    studentService.getAccountActivity().then(setActivity).catch(() => {});
+  }, []);
+
+  const togglePref = async (key: keyof StudentPreferences) => {
+    const nextVal = !prefs[key];
+    setPrefs((prev) => ({ ...prev, [key]: nextVal }));
+    try {
+      const saved = await studentService.updatePreferences({ [key]: nextVal });
+      setPrefs(saved);
+    } catch {
+      setPrefs((prev) => ({ ...prev, [key]: !nextVal }));
+    }
+  };
 
   useEffect(() => {
     if (user) {
@@ -174,6 +197,76 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({ overview }) => {
                 <span className="text-stone-600">Plan</span>
                 <span className="font-medium text-[#17251D]">{overview.membership.plan.name}</span>
               </div>
+            )}
+          </div>
+        </Card>
+
+        <Card>
+          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-stone-500">
+            <Bell className="h-4 w-4 text-[#B89550]" />
+            Notification Preferences
+          </div>
+          <div className="mt-4 space-y-2.5 text-sm">
+            {(
+              [
+                ['bookingReminders', 'Booking Reminders'],
+                ['expiryAlerts', 'Membership Expiry Alerts'],
+                ['announcements', 'Club Announcements'],
+                ['emailDigest', 'Weekly Email Digest'],
+              ] as const
+            ).map(([key, label]) => (
+              <label
+                key={key}
+                className="flex cursor-pointer items-center justify-between text-stone-700"
+              >
+                <span>{label}</span>
+                <input
+                  type="checkbox"
+                  checked={prefs[key]}
+                  onChange={() => togglePref(key)}
+                  className="h-4 w-4 rounded accent-[#26382B]"
+                />
+              </label>
+            ))}
+          </div>
+        </Card>
+
+        <Card>
+          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-stone-500">
+            <History className="h-4 w-4 text-[#B89550]" />
+            Recent Activity
+          </div>
+          <div className="mt-3 space-y-2 text-xs text-stone-600">
+            <p>
+              Last Login:{' '}
+              <span className="font-semibold text-[#17251D]">
+                {activity?.lastLoginAt
+                  ? new Date(activity.lastLoginAt).toLocaleString('en-IN', {
+                      dateStyle: 'medium',
+                      timeStyle: 'short',
+                    })
+                  : 'Just now'}
+              </span>
+            </p>
+            {activity?.accountCreatedAt && (
+              <p>
+                Member Since:{' '}
+                <span className="font-semibold text-[#17251D]">
+                  {new Date(activity.accountCreatedAt).toLocaleDateString('en-IN', {
+                    dateStyle: 'medium',
+                  })}
+                </span>
+              </p>
+            )}
+            {activity && activity.recentEvents.length > 0 && (
+              <ul className="mt-2 divide-y divide-stone-100 border-t border-stone-100 pt-2">
+                {activity.recentEvents.slice(0, 5).map((ev) => (
+                  <li key={ev.id} className="flex justify-between py-1">
+                    <span className="font-medium text-[#17251D]">{ev.action}</span>
+                    <span>{new Date(ev.createdAt).toLocaleDateString('en-IN')}</span>
+                  </li>
+                ))}
+              </ul>
             )}
           </div>
         </Card>

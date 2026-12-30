@@ -2,6 +2,11 @@ import mongoose, { Document, Schema, Types } from 'mongoose';
 import { CHECK_IN_STATUS } from '../constants/statuses';
 
 export interface ICheckIn extends Document {
+  user?: Types.ObjectId;
+  staff?: Types.ObjectId;
+  checkInTime?: Date;
+  checkOutTime?: Date;
+  notes?: string;
   student: Types.ObjectId;
   booking: Types.ObjectId;
   space: Types.ObjectId;
@@ -18,10 +23,15 @@ export interface ICheckIn extends Document {
 
 const checkInSchema = new Schema<ICheckIn>(
   {
-    student: { type: Schema.Types.ObjectId, ref: 'User', required: true },
-    booking: { type: Schema.Types.ObjectId, ref: 'Booking', required: true },
+    user: { type: Schema.Types.ObjectId, ref: 'User', index: true },
+    staff: { type: Schema.Types.ObjectId, ref: 'User' },
+    checkInTime: { type: Date, default: Date.now },
+    checkOutTime: { type: Date },
+    notes: { type: String, trim: true, default: '' },
+    student: { type: Schema.Types.ObjectId, ref: 'User', required: true, index: true },
+    booking: { type: Schema.Types.ObjectId, ref: 'Booking', required: true, index: true },
     space: { type: Schema.Types.ObjectId, ref: 'Space', required: true, index: true },
-    seat: { type: Schema.Types.ObjectId, ref: 'Seat' },
+    seat: { type: Schema.Types.ObjectId, ref: 'Seat', index: true },
     checkedInBy: { type: Schema.Types.ObjectId, ref: 'User', required: true, index: true },
     checkedInAt: { type: Date, required: true, default: Date.now },
     checkedOutBy: { type: Schema.Types.ObjectId, ref: 'User', default: null },

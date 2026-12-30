@@ -1,31 +1,44 @@
 import React, { useMemo, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { Link } from 'react-router-dom';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  AlertTriangle,
+  Calendar,
+  Check,
   CheckCircle2,
-  Clock,
+  ChefHat,
+  ChevronRight,
+  ClipboardList,
   Coffee,
-  IndianRupee,
-  LayoutDashboard,
-  PackageX,
+  Flame,
+  Hourglass,
+  Layers,
+  Package,
+  PlusSquare,
   RefreshCw,
-  ShoppingBag,
+  ShoppingCart,
   TrendingUp,
-  Activity,
+  XCircle,
+  Zap,
 } from 'lucide-react';
-import { DashboardShell, NavItem } from '../../components/layout/DashboardShell';
+import { DashboardShell } from '../../components/layout/DashboardShell';
+import { Avatar } from '../../components/ui/Avatar';
 import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
-import { Card } from '../../components/ui/Card';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { ErrorState } from '../../components/ui/ErrorState';
+import { Modal } from '../../components/ui/Modal';
 import { Skeleton } from '../../components/ui/Skeleton';
 import { useAuth } from '../../context/AuthContext';
-import { cafeService, CafeSalesPoint } from '../../services/cafeService';
+import { cafeService } from '../../services/cafeService';
+import { CafeOrder, cafeOrderService } from '../../services/cafeOrderService';
 
-const cafeNav: NavItem[] = [
-  { label: 'Café Overview', to: '/dashboard/cafe', icon: Coffee },
-  { label: 'Operations', to: '/dashboard/manager', icon: LayoutDashboard },
+type OrderTabKey = 'NEW' | 'PREPARING' | 'READY' | 'COMPLETED';
+
+const ORDER_TABS: Array<{ key: OrderTabKey; label: string }> = [
+  { key: 'NEW', label: 'New Orders' },
+  { key: 'PREPARING', label: 'Preparing' },
+  { key: 'READY', label: 'Ready' },
+  { key: 'COMPLETED', label: 'Completed' },
 ];
 
 function formatDateInput(date: Date): string {
@@ -36,108 +49,22 @@ function formatCurrency(amount: number, currency = 'INR'): string {
   return new Intl.NumberFormat('en-IN', {
     style: 'currency',
     currency,
-    maximumFractionDigits: 2,
+    maximumFractionDigits: 0,
   }).format(amount);
 }
 
-function formatShortDate(dateStr: string): string {
+function formatRelativeTime(dateStr: string): string {
   const parsed = new Date(dateStr);
   if (Number.isNaN(parsed.getTime())) return dateStr;
-  return parsed.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+  const diffMin = Math.floor((Date.now() - parsed.getTime()) / 60_000);
+  if (diffMin < 1) return 'Just now';
+  if (diffMin < 60) return `${diffMin} min ago`;
+  return parsed.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
 }
-
-function formatDateTime(dateStr: string): string {
-  const parsed = new Date(dateStr);
-  if (Number.isNaN(parsed.getTime())) return dateStr;
-  return parsed.toLocaleString('en-IN', {
-    day: 'numeric',
-    month: 'short',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
-}
-
-function getOrderStatusVariant(status: string): 'forest' | 'gold' | 'neutral' | 'danger' {
-  switch (status.toUpperCase()) {
-    case 'PAID':
-    case 'COMPLETED':
-      return 'forest';
-    case 'PENDING':
-      return 'gold';
-    case 'FAILED':
-    case 'REFUNDED':
-      return 'danger';
-    default:
-      return 'neutral';
-  }
-}
-
-const SalesTrendChart: React.FC<{ data: CafeSalesPoint[] }> = ({ data }) => {
-  const [hovered, setHovered] = useState<CafeSalesPoint | null>(null);
-
-  const maxSales = useMemo(() => {
-    const peak = Math.max(...data.map((d) => d.sales), 0);
-    return peak > 0 ? peak : 1;
-  }, [data]);
-
-  if (!data.length) {
-    return (
-      <EmptyState
-        title="No sales data in this range"
-        description="Sales trends will appear once paid transactions are recorded for the selected dates."
-      />
-    );
-  }
-
-  return (
-    <div className="space-y-4">
-      <div className="flex min-h-[24px] items-center justify-between text-xs text-stone-600">
-        <span>Peak day: {formatCurrency(maxSales)}</span>
-        {hovered ? (
-          <span className="rounded-md bg-[#17251D] px-2.5 py-1 font-medium text-[#F5F0E6]">
-            {formatShortDate(hovered.date)}: {formatCurrency(hovered.sales)} ({hovered.orders}{' '}
-            {hovered.orders === 1 ? 'order' : 'orders'})
-          </span>
-        ) : (
-          <span className="text-stone-400">Hover or focus a bar for details</span>
-        )}
-      </div>
-
-      <div
-        className="flex h-52 items-end gap-2 border-b border-l border-stone-200 px-3 pt-4 pb-2"
-        role="img"
-        aria-label="Daily café sales trend bar chart"
-      >
-        {data.map((point) => {
-          const heightPct = Math.max((point.sales / maxSales) * 100, point.sales > 0 ? 6 : 2);
-          return (
-            <button
-              key={point.date}
-              type="button"
-              onMouseEnter={() => setHovered(point)}
-              onMouseLeave={() => setHovered(null)}
-              onFocus={() => setHovered(point)}
-              onBlur={() => setHovered(null)}
-              className="group flex flex-1 flex-col items-center justify-end gap-2 focus:outline-none"
-              aria-label={`${formatShortDate(point.date)}: ${formatCurrency(point.sales)}, ${point.orders} orders`}
-            >
-              <div
-                className="w-full max-w-[44px] rounded-t-md bg-[#17251D] transition-colors group-hover:bg-[#B89550] group-focus:bg-[#B89550]"
-                style={{ height: `${heightPct}%` }}
-              />
-              <span className="truncate text-[11px] text-stone-500">
-                {formatShortDate(point.date)}
-              </span>
-            </button>
-          );
-        })}
-      </div>
-    </div>
-  );
-};
 
 export const CafeOverviewDashboard: React.FC = () => {
   const { user } = useAuth();
+  const queryClient = useQueryClient();
   const today = useMemo(() => new Date(), []);
   const defaultFrom = useMemo(() => {
     const d = new Date();
@@ -148,6 +75,10 @@ export const CafeOverviewDashboard: React.FC = () => {
 
   const [fromDate, setFromDate] = useState(defaultFrom);
   const [toDate, setToDate] = useState(defaultTo);
+  const [orderTab, setOrderTab] = useState<OrderTabKey>('NEW');
+  const [rejectTarget, setRejectTarget] = useState<CafeOrder | null>(null);
+  const [rejectReason, setRejectReason] = useState('');
+  const [actionError, setActionError] = useState('');
 
   const isInvalidRange = Boolean(fromDate && toDate && fromDate > toDate);
 
@@ -159,135 +90,124 @@ export const CafeOverviewDashboard: React.FC = () => {
     refetchOnWindowFocus: false,
   });
 
-  const kpiCards = data
-    ? [
-        {
-          label: "Today's Total Sales",
-          value: formatCurrency(data.kpis.todayTotalSales),
-          subtext: `${data.kpis.todayTotalOrders} orders today`,
-          icon: IndianRupee,
-          accent: 'text-[#17251D] bg-[#17251D]/10',
-        },
-        {
-          label: "Today's Total Orders",
-          value: String(data.kpis.todayTotalOrders),
-          subtext: 'All recorded transactions',
-          icon: ShoppingBag,
-          accent: 'text-[#B89550] bg-[#B89550]/15',
-        },
-        {
-          label: 'Pending Orders',
-          value: String(data.kpis.pendingOrders),
-          subtext: data.kpis.pendingOrders > 0 ? 'Requires attention' : 'All caught up',
-          icon: Clock,
-          accent: 'text-amber-700 bg-amber-100',
-        },
-        {
-          label: 'Completed Orders',
-          value: String(data.kpis.completedOrders),
-          subtext: `${data.range.from} to ${data.range.to}`,
-          icon: CheckCircle2,
-          accent: 'text-emerald-700 bg-emerald-100',
-        },
-        {
-          label: 'Average Order Value',
-          value: formatCurrency(data.kpis.averageOrderValue),
-          subtext: 'Completed orders in range',
-          icon: TrendingUp,
-          accent: 'text-[#17251D] bg-[#17251D]/10',
-        },
-        {
-          label: 'Low-stock Items',
-          value: data.kpis.lowStockSupported ? String(data.kpis.lowStockItemsCount) : '—',
-          subtext: data.kpis.lowStockSupported
-            ? 'Below threshold'
-            : 'Inventory model pending',
-          icon: PackageX,
-          accent: 'text-stone-600 bg-stone-100',
-        },
-      ]
-    : [];
+  const { data: liveOrdersData } = useQuery({
+    queryKey: ['cafe-incoming-orders', orderTab],
+    queryFn: () => cafeOrderService.list({ status: orderTab, limit: 6 }),
+    refetchInterval: 15_000,
+    staleTime: 10_000,
+  });
+
+  const invalidateOrders = () => {
+    queryClient.invalidateQueries({ queryKey: ['cafe-incoming-orders'] });
+    queryClient.invalidateQueries({ queryKey: ['cafe-overview'] });
+  };
+
+  const acceptMutation = useMutation({
+    mutationFn: (id: string) => cafeOrderService.accept(id),
+    onSuccess: invalidateOrders,
+  });
+
+  const rejectMutation = useMutation({
+    mutationFn: ({ id, reason }: { id: string; reason: string }) =>
+      cafeOrderService.reject(id, reason),
+    onSuccess: () => {
+      setRejectTarget(null);
+      setRejectReason('');
+      setActionError('');
+      invalidateOrders();
+    },
+    onError: (err: unknown) => {
+      const msg =
+        (err as { response?: { data?: { message?: string } } })?.response?.data?.message ||
+        'Failed to reject order.';
+      setActionError(msg);
+    },
+  });
+
+  const liveOrders = liveOrdersData?.orders ?? [];
+  const newCount = liveOrdersData?.newCount ?? 0;
 
   return (
-    <DashboardShell title="Café Dashboard" roleLabel="Café Operations" navItems={cafeNav}>
+    <DashboardShell title="Café Dashboard" roleLabel="Café Operations">
       <div className="space-y-6">
-        {/* Header */}
-        <div className="flex flex-col gap-4 rounded-xl border border-stone-200 bg-white p-5 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <h2 className="font-serif text-2xl font-bold text-[#17251D]">Café Dashboard</h2>
-            <p className="mt-1 text-sm text-stone-600">
-              Welcome back, <span className="font-semibold text-[#17251D]">{user?.fullName || 'Team'}</span> ·{' '}
-              {today.toLocaleDateString('en-IN', {
-                weekday: 'long',
-                day: 'numeric',
-                month: 'long',
-                year: 'numeric',
-              })}
-            </p>
-          </div>
+        {/* Reference Hero Header with Café Photography */}
+        <div className="relative overflow-hidden rounded-2xl border border-orange-100 bg-[#FFF7ED] shadow-sm">
+          <div
+            className="pointer-events-none absolute inset-y-0 right-0 w-full bg-cover bg-center opacity-25 md:w-2/3 md:opacity-45"
+            style={{
+              backgroundImage:
+                "url('https://images.unsplash.com/photo-1554118811-1e0d58224f24?auto=format&fit=crop&w=1400&q=80')",
+            }}
+          />
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#FFF7ED] via-[#FFF7ED]/95 to-transparent" />
 
-          <div className="flex flex-wrap items-end gap-3">
+          <div className="relative flex flex-col gap-4 p-6 md:flex-row md:items-center md:justify-between">
             <div>
-              <label htmlFor="cafe-from" className="block text-xs font-medium text-stone-600">
-                From
-              </label>
+              <div className="flex items-center gap-2.5">
+                <h2 className="font-serif text-3xl font-bold text-[#28170F] sm:text-4xl">
+                  Café Dashboard
+                </h2>
+                <Coffee className="h-7 w-7 text-[#F47716]" />
+              </div>
+              <p className="mt-1 text-sm text-stone-600">
+                Welcome back, <span className="font-semibold text-[#28170F]">{user?.fullName || 'Team'}</span> — manage menu, orders, and café operations
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2.5">
+              <div className="inline-flex items-center gap-2 rounded-xl border border-stone-200 bg-white px-3 py-2 text-xs font-medium text-[#28170F] shadow-xs">
+                <Calendar className="h-4 w-4 text-[#F47716]" />
+                <span>
+                  {today.toLocaleDateString('en-IN', {
+                    weekday: 'short',
+                    day: 'numeric',
+                    month: 'short',
+                    year: 'numeric',
+                  })}
+                </span>
+              </div>
               <input
                 id="cafe-from"
                 type="date"
+                aria-label="From date"
                 value={fromDate}
                 max={toDate || undefined}
                 onChange={(e) => setFromDate(e.target.value)}
-                className="mt-1 rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-sm text-[#17251D] focus:border-[#B89550] focus:outline-none"
+                className="rounded-xl border border-stone-200 bg-white px-2.5 py-2 text-xs text-[#28170F] shadow-xs focus:border-[#F47716] focus:outline-none"
               />
-            </div>
-            <div>
-              <label htmlFor="cafe-to" className="block text-xs font-medium text-stone-600">
-                To
-              </label>
               <input
                 id="cafe-to"
                 type="date"
+                aria-label="To date"
                 value={toDate}
                 min={fromDate || undefined}
                 onChange={(e) => setToDate(e.target.value)}
-                className="mt-1 rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-sm text-[#17251D] focus:border-[#B89550] focus:outline-none"
+                className="rounded-xl border border-stone-200 bg-white px-2.5 py-2 text-xs text-[#28170F] shadow-xs focus:border-[#F47716] focus:outline-none"
               />
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => refetch()}
+                disabled={isFetching || isInvalidRange}
+                className="inline-flex items-center gap-1.5 rounded-xl border-stone-200 bg-white shadow-xs"
+              >
+                <RefreshCw className={`h-3.5 w-3.5 ${isFetching ? 'animate-spin' : ''}`} />
+                Refresh
+              </Button>
             </div>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => refetch()}
-              disabled={isFetching || isInvalidRange}
-              className="inline-flex items-center gap-2"
-            >
-              <RefreshCw className={`h-4 w-4 ${isFetching ? 'animate-spin' : ''}`} />
-              Refresh
-            </Button>
           </div>
         </div>
 
-        {isInvalidRange && (
-          <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
-            The &quot;From&quot; date must be earlier than or equal to the &quot;To&quot; date.
-          </div>
-        )}
-
         {/* Loading State */}
         {isLoading && (
-          <div className="space-y-6">
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {Array.from({ length: 6 }).map((_, idx) => (
-                <Card key={idx}>
-                  <Skeleton className="h-4 w-28" />
-                  <Skeleton className="mt-3 h-8 w-24" />
-                  <Skeleton className="mt-2 h-3 w-36" />
-                </Card>
-              ))}
-            </div>
-            <Card>
-              <Skeleton className="h-56 w-full" />
-            </Card>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
+            {Array.from({ length: 5 }).map((_, i) => (
+              <div key={i} className="rounded-2xl border border-stone-100 bg-white p-4 shadow-xs">
+                <Skeleton className="h-4 w-24" />
+                <Skeleton className="mt-3 h-7 w-20" />
+              </div>
+            ))}
           </div>
         )}
 
@@ -303,193 +223,358 @@ export const CafeOverviewDashboard: React.FC = () => {
           />
         )}
 
-        {/* Loaded Dashboard */}
         {data && !isLoading && !isError && (
           <>
-            {/* KPI Grid */}
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {kpiCards.map((card) => {
-                const Icon = card.icon;
-                return (
-                  <Card key={card.label} className="flex items-start justify-between">
-                    <div>
-                      <p className="text-xs font-medium uppercase tracking-wide text-stone-500">
-                        {card.label}
-                      </p>
-                      <p className="mt-2 font-serif text-2xl font-bold text-[#17251D]">
-                        {card.value}
-                      </p>
-                      <p className="mt-1 text-xs text-stone-500">{card.subtext}</p>
-                    </div>
-                    <div className={`rounded-lg p-2.5 ${card.accent}`}>
-                      <Icon className="h-5 w-5" />
-                    </div>
-                  </Card>
-                );
-              })}
+            {/* 5 Horizontal Reference KPI Cards */}
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
+              <div className="flex items-center gap-3.5 rounded-2xl border border-orange-100 bg-white p-4 shadow-sm transition-transform hover:-translate-y-0.5">
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-orange-50 text-[#F47716]">
+                  <ShoppingCart className="h-5 w-5" />
+                </div>
+                <div>
+                  <p className="text-xs font-medium text-stone-500">Today&apos;s Orders</p>
+                  <p className="text-2xl font-bold text-[#F47716]">{data.kpis.todayTotalOrders}</p>
+                </div>
+              </div>
+
+              <Link
+                to="/dashboard/cafe/orders"
+                className="flex items-center gap-3.5 rounded-2xl border border-emerald-100 bg-white p-4 shadow-sm transition-all hover:-translate-y-0.5 hover:border-emerald-300 hover:shadow-md"
+              >
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
+                  <TrendingUp className="h-5 w-5" />
+                </div>
+                <div>
+                  <p className="text-xs font-medium text-stone-500">Today&apos;s Total Sales</p>
+                  <p className="text-2xl font-bold text-[#28170F]">
+                    {formatCurrency(data.kpis.todayTotalSales)}
+                  </p>
+                </div>
+              </Link>
+
+              <div className="flex items-center gap-3.5 rounded-2xl border border-orange-100 bg-white p-4 shadow-sm transition-transform hover:-translate-y-0.5">
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-orange-50 text-[#F47716]">
+                  <ChefHat className="h-5 w-5" />
+                </div>
+                <div>
+                  <p className="text-xs font-medium text-stone-500">Avg Order Value</p>
+                  <p className="text-2xl font-bold text-[#F47716]">
+                    {formatCurrency(data.kpis.averageOrderValue)}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-3.5 rounded-2xl border border-amber-100 bg-white p-4 shadow-sm transition-transform hover:-translate-y-0.5">
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-600">
+                  <Hourglass className="h-5 w-5" />
+                </div>
+                <div>
+                  <p className="text-xs font-medium text-stone-500">Pending Orders</p>
+                  <p className="text-2xl font-bold text-amber-600">{data.kpis.pendingOrders}</p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-3.5 rounded-2xl border border-emerald-100 bg-white p-4 shadow-sm transition-transform hover:-translate-y-0.5">
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
+                  <CheckCircle2 className="h-5 w-5" />
+                </div>
+                <div>
+                  <p className="text-xs font-medium text-stone-500">Completed</p>
+                  <p className="text-2xl font-bold text-[#28170F]">{data.kpis.completedOrders}</p>
+                </div>
+              </div>
             </div>
 
-            {/* Sales Analytics + Popular Items */}
-            <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-              <Card className="lg:col-span-2">
-                <div className="mb-4 flex items-center justify-between">
-                  <div>
-                    <h3 className="font-serif text-lg font-bold text-[#17251D]">Sales Analytics</h3>
-                    <p className="text-xs text-stone-500">
-                      Daily completed sales ({data.range.from} to {data.range.to})
-                    </p>
+            {/* Quick Actions Row */}
+            <section className="space-y-3">
+              <div className="flex items-center justify-between">
+                <h3 className="inline-flex items-center gap-1.5 font-serif text-xl font-bold text-[#28170F]">
+                  <Zap className="h-4 w-4 text-[#F47716]" />
+                  Quick Actions
+                </h3>
+                <Link
+                  to="/dashboard/cafe/orders"
+                  className="text-xs font-semibold text-[#28170F] hover:text-[#F47716]"
+                >
+                  View All →
+                </Link>
+              </div>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                <Link to="/dashboard/cafe/menu-items" className="group relative overflow-hidden rounded-2xl border border-orange-100 bg-white p-4 shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-3">
+                      <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-orange-50 text-[#F47716]">
+                        <PlusSquare className="h-5 w-5" />
+                      </div>
+                      <div>
+                        <p className="text-sm font-bold text-[#28170F]">Add Menu Item</p>
+                        <p className="text-xs text-stone-500">Create food or drink</p>
+                      </div>
+                    </div>
+                    <ChevronRight className="h-4 w-4 text-stone-400 group-hover:text-[#F47716]" />
                   </div>
-                  <Badge variant="gold">Real Data</Badge>
-                </div>
-                <SalesTrendChart data={data.salesTrend} />
-              </Card>
+                </Link>
 
-              <Card>
+                <Link to="/dashboard/cafe/categories" className="group relative overflow-hidden rounded-2xl border border-amber-100 bg-white p-4 shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-3">
+                      <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-50 text-amber-600">
+                        <Layers className="h-5 w-5" />
+                      </div>
+                      <div>
+                        <p className="text-sm font-bold text-[#28170F]">Manage Categories</p>
+                        <p className="text-xs text-stone-500">Update menu sections</p>
+                      </div>
+                    </div>
+                    <ChevronRight className="h-4 w-4 text-stone-400 group-hover:text-amber-600" />
+                  </div>
+                </Link>
+
+                <Link to="/dashboard/cafe/orders" className="group relative overflow-hidden rounded-2xl border border-orange-100 bg-white p-4 shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-3">
+                      <div className="relative flex h-10 w-10 items-center justify-center rounded-xl bg-orange-50 text-[#F47716]">
+                        <ShoppingCart className="h-5 w-5" />
+                        {newCount > 0 && (
+                          <span className="absolute -right-1.5 -top-1.5 inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-bold text-white">
+                            {newCount}
+                          </span>
+                        )}
+                      </div>
+                      <div>
+                        <p className="text-sm font-bold text-[#28170F]">View Incoming Orders</p>
+                        <p className="text-xs text-stone-500">Check &amp; process orders</p>
+                      </div>
+                    </div>
+                    <ChevronRight className="h-4 w-4 text-stone-400 group-hover:text-[#F47716]" />
+                  </div>
+                </Link>
+
+                <Link to="/dashboard/student/cafe" className="group relative overflow-hidden rounded-2xl border border-stone-200 bg-white p-4 shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-3">
+                      <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-50 text-amber-700">
+                        <Package className="h-5 w-5" />
+                      </div>
+                      <div>
+                        <p className="text-sm font-bold text-[#28170F]">Student Menu View</p>
+                        <p className="text-xs text-stone-500">Preview live café menu</p>
+                      </div>
+                    </div>
+                    <ChevronRight className="h-4 w-4 text-stone-400 group-hover:text-amber-700" />
+                  </div>
+                </Link>
+              </div>
+            </section>
+
+            {/* Bottom Two-Column Split: Recent Orders + Popular Items */}
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+              {/* Recent Orders */}
+              <div className="rounded-2xl border border-stone-200/80 bg-white p-5 shadow-sm lg:col-span-2">
                 <div className="mb-4 flex items-center justify-between">
-                  <h3 className="font-serif text-lg font-bold text-[#17251D]">Popular Items</h3>
-                  <Coffee className="h-4 w-4 text-[#B89550]" />
+                  <h3 className="inline-flex items-center gap-2 font-serif text-xl font-bold text-[#28170F]">
+                    <ClipboardList className="h-5 w-5 text-[#F47716]" />
+                    Recent Orders
+                  </h3>
+                  <Link
+                    to="/dashboard/cafe/orders"
+                    className="text-xs font-semibold text-[#28170F] hover:text-[#F47716]"
+                  >
+                    View All →
+                  </Link>
                 </div>
+
+                {/* Status Tabs */}
+                <div className="mb-4 flex flex-wrap gap-2">
+                  {ORDER_TABS.map((tab) => (
+                    <button
+                      key={tab.key}
+                      type="button"
+                      onClick={() => setOrderTab(tab.key)}
+                      className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+                        orderTab === tab.key
+                          ? 'bg-[#F47716] text-white shadow-xs'
+                          : 'bg-stone-100 text-stone-600 hover:bg-stone-200'
+                      }`}
+                    >
+                      {tab.label}
+                      {tab.key === 'NEW' && newCount > 0 ? ` (${newCount})` : ''}
+                    </button>
+                  ))}
+                </div>
+
+                {liveOrders.length === 0 ? (
+                  data.recentOrders.length > 0 && orderTab === 'NEW' ? (
+                    <div className="divide-y divide-stone-100">
+                      {data.recentOrders.slice(0, 4).map((o) => (
+                        <div key={o.id} className="flex items-center justify-between py-3 text-sm">
+                          <div className="flex items-center gap-3">
+                            <Avatar name={o.customerName} size="sm" />
+                            <div>
+                              <p className="font-mono text-xs font-bold text-[#28170F]">{o.reference}</p>
+                              <p className="text-xs text-stone-500">{o.customerName}</p>
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-3">
+                            <span className="font-bold text-[#28170F]">{formatCurrency(o.amount, o.currency)}</span>
+                            <Badge variant="gold">{o.status}</Badge>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <EmptyState
+                      title="No orders in this tab"
+                      description="Incoming café orders will appear here automatically."
+                    />
+                  )
+                ) : (
+                  <div className="divide-y divide-stone-100">
+                    {liveOrders.map((order) => (
+                      <div
+                        key={order._id}
+                        className="flex flex-col gap-3 py-3.5 sm:flex-row sm:items-center sm:justify-between"
+                      >
+                        <div className="flex items-center gap-3">
+                          <Avatar name={order.student?.fullName || 'Student'} size="sm" />
+                          <div>
+                            <p className="font-mono text-xs font-bold text-[#28170F]">
+                              #{order.orderNumber}
+                            </p>
+                            <p className="text-xs text-stone-500">
+                              {order.student?.fullName || 'Student'} · {order.deliveryLocation.label}
+                            </p>
+                            <p className="mt-0.5 text-xs text-stone-600">
+                              {order.items.map((i) => `${i.quantity}× ${i.name}`).join(', ')}
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-2 sm:justify-end">
+                          <span className="font-bold text-[#28170F]">
+                            {formatCurrency(order.totalAmount, order.currency)}
+                          </span>
+                          <span className="text-[11px] text-stone-400">
+                            {formatRelativeTime(order.createdAt)}
+                          </span>
+                          {order.status === 'NEW' && (
+                            <>
+                              <Button
+                                type="button"
+                                size="sm"
+                                disabled={acceptMutation.isPending}
+                                onClick={() => acceptMutation.mutate(order._id)}
+                                className="inline-flex items-center gap-1 bg-emerald-600 text-white hover:bg-emerald-700"
+                              >
+                                <Check className="h-3.5 w-3.5" />
+                                Accept
+                              </Button>
+                              <Button
+                                type="button"
+                                size="sm"
+                                onClick={() => {
+                                  setActionError('');
+                                  setRejectReason('');
+                                  setRejectTarget(order);
+                                }}
+                                className="inline-flex items-center gap-1 bg-red-600 text-white hover:bg-red-700"
+                              >
+                                <XCircle className="h-3.5 w-3.5" />
+                                Reject
+                              </Button>
+                            </>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Today's Popular Items */}
+              <div className="rounded-2xl border border-stone-200/80 bg-white p-5 shadow-sm">
+                <div className="mb-4 flex items-center justify-between">
+                  <h3 className="inline-flex items-center gap-1.5 font-serif text-xl font-bold text-[#28170F]">
+                    <Flame className="h-5 w-5 text-[#F47716]" />
+                    Today&apos;s Popular Items
+                  </h3>
+                </div>
+
                 {data.popularItems.length === 0 ? (
                   <EmptyState
-                    title="No item breakdown yet"
-                    description={
-                      data.dependencies.menuItemsModelAvailable
-                        ? 'No menu items sold in the selected date range.'
-                        : 'Requires MenuItem and CafeOrder models to rank top-selling items.'
-                    }
+                    title="No item rankings yet"
+                    description="Top-selling items will appear here as orders are completed."
                   />
                 ) : (
-                  <ul className="divide-y divide-stone-100">
+                  <div className="divide-y divide-stone-100">
                     {data.popularItems.map((item) => (
-                      <li key={item.name} className="flex items-center justify-between py-2.5 text-sm">
-                        <div>
-                          <p className="font-medium text-[#17251D]">{item.name}</p>
-                          <p className="text-xs text-stone-500">{item.quantitySold} sold</p>
+                      <div key={item.name} className="flex items-center justify-between py-3">
+                        <div className="flex items-center gap-3">
+                          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-orange-50 text-[#F47716]">
+                            <Coffee className="h-5 w-5" />
+                          </div>
+                          <div>
+                            <p className="text-sm font-bold text-[#28170F]">{item.name}</p>
+                            <p className="text-xs text-stone-500">{item.quantitySold} orders</p>
+                          </div>
                         </div>
-                        <span className="font-semibold text-[#17251D]">
-                          {formatCurrency(item.salesAmount)}
-                        </span>
-                      </li>
+                        <TrendingUp className="h-4 w-4 text-emerald-600" />
+                      </div>
                     ))}
-                  </ul>
-                )}
-              </Card>
-            </div>
-
-            {/* Recent Orders + Alerts & Activity */}
-            <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-              <Card className="lg:col-span-2 overflow-hidden">
-                <div className="mb-4 flex items-center justify-between">
-                  <div>
-                    <h3 className="font-serif text-lg font-bold text-[#17251D]">Recent Orders</h3>
-                    <p className="text-xs text-stone-500">Latest payment/order records in range</p>
-                  </div>
-                  {data.kpis.pendingOrders > 0 && (
-                    <Badge variant="gold">{data.kpis.pendingOrders} pending</Badge>
-                  )}
-                </div>
-
-                {data.recentOrders.length === 0 ? (
-                  <EmptyState
-                    title="No orders found"
-                    description="No transactions were recorded in the selected date range."
-                  />
-                ) : (
-                  <div className="overflow-x-auto">
-                    <table className="w-full min-w-[540px] text-left text-sm">
-                      <thead className="border-b border-stone-200 text-xs uppercase text-stone-500">
-                        <tr>
-                          <th className="py-2.5 pr-4">Order ID</th>
-                          <th className="py-2.5 pr-4">Customer / Ref</th>
-                          <th className="py-2.5 pr-4">Amount</th>
-                          <th className="py-2.5 pr-4">Status</th>
-                          <th className="py-2.5">Created</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-stone-100">
-                        {data.recentOrders.map((order) => (
-                          <tr key={order.id} className="hover:bg-stone-50/70">
-                            <td className="py-3 pr-4 font-mono text-xs text-stone-700">
-                              {order.reference}
-                            </td>
-                            <td className="py-3 pr-4 font-medium text-[#17251D]">
-                              {order.customerName}
-                            </td>
-                            <td className="py-3 pr-4 font-semibold text-[#17251D]">
-                              {formatCurrency(order.amount, order.currency)}
-                            </td>
-                            <td className="py-3 pr-4">
-                              <Badge variant={getOrderStatusVariant(order.status)}>
-                                {order.status}
-                              </Badge>
-                            </td>
-                            <td className="py-3 text-xs text-stone-500">
-                              {formatDateTime(order.createdAt)}
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
                   </div>
                 )}
-              </Card>
-
-              <div className="space-y-6">
-                <Card>
-                  <div className="mb-3 flex items-center justify-between">
-                    <h3 className="font-serif text-lg font-bold text-[#17251D]">Low-stock Alerts</h3>
-                    <AlertTriangle className="h-4 w-4 text-amber-600" />
-                  </div>
-                  {data.lowStockAlerts.length === 0 ? (
-                    <p className="text-sm text-stone-500">
-                      {data.dependencies.inventoryModelAvailable
-                        ? 'All inventory items are adequately stocked.'
-                        : 'Inventory tracking model is not yet configured in this database.'}
-                    </p>
-                  ) : (
-                    <ul className="space-y-2.5">
-                      {data.lowStockAlerts.map((alert) => (
-                        <li
-                          key={alert.id}
-                          className="flex items-center justify-between rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs"
-                        >
-                          <span className="font-medium text-amber-900">{alert.itemName}</span>
-                          <span className="text-amber-700">
-                            {alert.currentStock} / {alert.threshold}
-                          </span>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </Card>
-
-                <Card>
-                  <div className="mb-3 flex items-center justify-between">
-                    <h3 className="font-serif text-lg font-bold text-[#17251D]">Recent Activity</h3>
-                    <Activity className="h-4 w-4 text-[#B89550]" />
-                  </div>
-                  {data.recentActivity.length === 0 ? (
-                    <p className="text-sm text-stone-500">No recent audit activity recorded.</p>
-                  ) : (
-                    <ul className="space-y-2.5">
-                      {data.recentActivity.map((item) => (
-                        <li key={item.id} className="border-b border-stone-100 pb-2 text-xs last:border-0 last:pb-0">
-                          <p className="font-medium text-[#17251D]">
-                            {item.action} <span className="text-stone-500">on {item.resource}</span>
-                          </p>
-                          <p className="mt-0.5 text-stone-500">
-                            {item.actorName} · {formatDateTime(item.createdAt)}
-                          </p>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </Card>
               </div>
             </div>
           </>
         )}
       </div>
+
+      {/* Reject Reason Modal */}
+      <Modal
+        isOpen={Boolean(rejectTarget)}
+        onClose={() => setRejectTarget(null)}
+        title="Reject Order"
+      >
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!rejectTarget) return;
+            if (rejectReason.trim().length < 3) {
+              setActionError('Please enter a rejection reason (at least 3 characters).');
+              return;
+            }
+            rejectMutation.mutate({ id: rejectTarget._id, reason: rejectReason.trim() });
+          }}
+          className="space-y-4"
+        >
+          <p className="text-sm text-stone-600">
+            Provide a reason for rejecting order{' '}
+            <span className="font-semibold text-[#28170F]">#{rejectTarget?.orderNumber}</span>.
+          </p>
+          <textarea
+            value={rejectReason}
+            onChange={(e) => setRejectReason(e.target.value)}
+            rows={3}
+            required
+            placeholder="e.g. Out of stock"
+            className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm focus:border-[#F47716] focus:outline-none"
+          />
+          {actionError && <p className="text-xs font-medium text-red-600">{actionError}</p>}
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="outline" size="sm" onClick={() => setRejectTarget(null)}>
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              size="sm"
+              disabled={rejectMutation.isPending}
+              className="bg-red-600 text-white hover:bg-red-700"
+            >
+              Confirm Reject
+            </Button>
+          </div>
+        </form>
+      </Modal>
     </DashboardShell>
   );
 };
