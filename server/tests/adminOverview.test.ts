@@ -4,9 +4,10 @@ import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import app from '../src/app';
 import { ROLES } from '../src/constants/roles';
-import { BOOKING_STATUS, SEAT_STATUS, SPACE_CATEGORIES, SUBSCRIPTION_STATUS } from '../src/constants/statuses';
+import { BOOKING_STATUS, PAYMENT_STATUS, SEAT_STATUS, SPACE_CATEGORIES, SUBSCRIPTION_STATUS } from '../src/constants/statuses';
 import { Booking } from '../src/models/Booking';
 import { Membership } from '../src/models/Membership';
+import { Payment } from '../src/models/Payment';
 import { Seat } from '../src/models/Seat';
 import { Space } from '../src/models/Space';
 import { Subscription } from '../src/models/Subscription';
@@ -30,6 +31,7 @@ beforeEach(async () => {
     User.deleteMany({}),
     Subscription.deleteMany({}),
     Membership.deleteMany({}),
+    Payment.deleteMany({}),
     Booking.deleteMany({}),
     Seat.deleteMany({}),
     Space.deleteMany({}),
@@ -163,9 +165,39 @@ describe('GET /api/v1/admin/overview', () => {
       { space: space._id, seatCode: 'A3', status: SEAT_STATUS.MAINTENANCE },
     ]);
 
+    const tenDaysAgo = new Date();
+    tenDaysAgo.setDate(tenDaysAgo.getDate() - 10);
+
+    await Payment.create([
+      {
+        user: admin._id,
+        amount: 1500,
+        status: PAYMENT_STATUS.PAID,
+        paidAt: new Date(),
+      },
+      {
+        user: admin._id,
+        amount: 2000,
+        status: PAYMENT_STATUS.PAID,
+        paidAt: tenDaysAgo,
+      },
+      {
+        user: admin._id,
+        amount: 999,
+        status: PAYMENT_STATUS.PENDING,
+        paidAt: new Date(),
+      },
+      {
+        user: admin._id,
+        amount: 500,
+        status: PAYMENT_STATUS.FAILED,
+        paidAt: new Date(),
+      },
+    ]);
+
     const token = generateAccessToken(admin);
     const res = await request(app)
-      .get('/api/v1/admin/overview')
+      .get('/api/v1/admin/overview?range=Last%207%20Days')
       .set('Authorization', `Bearer ${token}`);
 
     expect(res.status).toBe(200);
@@ -174,5 +206,13 @@ describe('GET /api/v1/admin/overview', () => {
     expect(res.body.data.activeSubscriptions).toBe(1);
     expect(res.body.data.todayBookings).toBe(1);
     expect(res.body.data.workspaceOccupancy).toBe(50);
+    expect(res.body.data.collections).toBe(1500);
+
+    const res30 = await request(app)
+      .get('/api/v1/admin/overview?range=Last%2030%20Days')
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(res30.status).toBe(200);
+    expect(res30.body.data.collections).toBe(3500);
   });
 });
