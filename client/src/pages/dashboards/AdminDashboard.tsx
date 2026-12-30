@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
   LayoutDashboard,
   Users,
@@ -7,6 +8,7 @@ import {
   CreditCard,
   ShieldCheck,
   Settings,
+  BadgeCheck,
 } from 'lucide-react';
 import { DashboardShell, NavItem } from '../../components/layout/DashboardShell';
 import { Card } from '../../components/ui/Card';
@@ -30,6 +32,7 @@ export const AdminDashboard: React.FC = () => {
   const [activeStudents, setActiveStudents] = useState<number | null>(null);
   const [activeSubscriptions, setActiveSubscriptions] = useState<number | null>(null);
   const [todayRegistrations, setTodayRegistrations] = useState<number | null>(null);
+  const [pendingApprovals, setPendingApprovals] = useState<number | null>(null);
   const [loadingStats, setLoadingStats] = useState<boolean>(true);
   const [statsError, setStatsError] = useState<string | null>(null);
 
@@ -44,6 +47,7 @@ export const AdminDashboard: React.FC = () => {
           setActiveStudents(res.data?.data?.activeStudents ?? 0);
           setActiveSubscriptions(res.data?.data?.activeSubscriptions ?? 0);
           setTodayRegistrations(res.data?.data?.todayStudentRegistrations ?? 0);
+          setPendingApprovals(res.data?.data?.pendingMembershipApprovals ?? 0);
         }
       } catch {
         if (isMounted) {
@@ -135,6 +139,26 @@ export const AdminDashboard: React.FC = () => {
             </p>
           )}
         </Card>
+        <Link to="/dashboard/admin" className="block group">
+          <Card className="h-full transition-all duration-200 hover:-translate-y-0.5 hover:border-[#F47716]/40 hover:shadow-md">
+            <div className="flex items-center justify-between">
+              <Badge variant={(pendingApprovals ?? 0) > 0 ? 'warning' : 'forest'}>
+                {(pendingApprovals ?? 0) > 0 ? 'Action Needed' : 'All Clear'}
+              </Badge>
+              <BadgeCheck className="h-4 w-4 text-[#F47716]" />
+            </div>
+            <p className="mt-3 text-sm font-medium text-stone-600">Pending Membership Approvals</p>
+            {loadingStats ? (
+              <p className="mt-1 text-2xl font-bold text-stone-400">Loading...</p>
+            ) : statsError ? (
+              <p className="mt-1 text-sm text-red-600">{statsError}</p>
+            ) : (
+              <p className="mt-1 font-serif text-3xl font-bold text-[#17251D]">
+                {pendingApprovals ?? 0}
+              </p>
+            )}
+          </Card>
+        </Link>
       </div>
     <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
       <Card>
