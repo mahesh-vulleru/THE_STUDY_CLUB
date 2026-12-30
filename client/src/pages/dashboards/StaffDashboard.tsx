@@ -8,6 +8,7 @@ import { Card } from '../../components/ui/Card';
 import { useAuth } from '../../context/AuthContext';
 import { cafeOrderService } from '../../services/cafeOrderService';
 import { StaffOperationsOverview } from '../../modules/operations/StaffOperationsOverview';
+import { StudentArrivalsSection } from '../../modules/operations/StudentArrivalsSection';
 
 const staffNav: NavItem[] = [
   { label: 'Front Desk', to: '/dashboard/staff', icon: LayoutDashboard },
@@ -94,6 +95,7 @@ export const StaffDashboard: React.FC = () => {
         </Link>
       </div>
       <StaffOperationsOverview />
+      <StudentArrivalsSection />
     </DashboardShell>
   );
 };

@@ -2771,3 +2771,35 @@ describe('GET /api/v1/check-ins – Student Attendance History', () => {
     });
   });
 });
+
+describe('PATCH /api/v1/operations/bookings/:bookingId/no-show', () => {
+  it('checks access, reason, expiry and attendance and audits only one concurrent request', async () => {
+    const staff = await createUserWithToken(ROLES.STAFF, 'desk@example.com', 'Desk Staff');
+    const student = await createUserWithToken(ROLES.STUDENT, 'member@example.com', 'Club Member');
+    const booking = await Booking.create({
+      user: student.user._id, space: new mongoose.Types.ObjectId(),
+      startTime: new Date(Date.now() - 3600000), endTime: new Date(Date.now() + 3600000),
+    });
+    const url = '/api/v1/operations/bookings/' + booking.id + '/no-show';
+    const mark = (token = staff.token, reason = '  Absent  ') =>
+      request(app).patch(url).set('Authorization', 'Bearer ' + token).send({ reason });
+    await request(app).patch(url).expect(401);
+    await mark(student.token).expect(403);
+    await mark(staff.token, '   ').expect(400);
+    await mark().expect(409);
+    booking.endTime = new Date(Date.now() - 1000);
+    await booking.save();
+    const attendance = await CheckIn.create({
+      student: booking.user, space: booking.space, booking: booking._id, checkedInBy: staff.user._id,
+    });
+    await mark().expect(409);
+    await attendance.deleteOne();
+    const results = await Promise.all([mark(), mark()]);
+    expect(results.map(r => r.status).sort()).toEqual([200, 409]);
+    expect((await Booking.findById(booking.id))?.status).toBe(BOOKING_STATUS.NO_SHOW);
+    const logs = await AuditLog.find({ resourceId: booking.id, action: 'BOOKING_NO_SHOW' });
+    expect(logs).toHaveLength(1);
+    expect(logs[0].actor?.toString()).toBe(staff.user.id);
+    expect(logs[0].metadata?.reason).toBe('Absent');
+  });
+});

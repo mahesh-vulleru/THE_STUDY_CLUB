@@ -9,6 +9,7 @@ vi.mock('./operationsApi', () => ({
   fetchTodayOperations: vi.fn(),
   fetchUpcomingBookings: vi.fn(),
   checkOutCheckIn: vi.fn(),
+  markBookingNoShow: vi.fn(),
 }));
 
 const renderWithQueryClient = (ui: React.ReactElement) => {
@@ -107,6 +108,21 @@ describe('StudentArrivalsSection', () => {
     expect(
       screen.getByRole('status', { name: /loading student arrivals/i })
     ).toBeTruthy();
+  });
+
+  it('requires a reason on the eligible row and refreshes after confirmation', async () => {
+    const overview = structuredClone(baseOverview);
+    overview.arrivals!.items[1].canMarkNoShow = true;
+    vi.mocked(operationsApi.fetchTodayOperations)
+      .mockResolvedValueOnce(overview).mockResolvedValueOnce(baseOverview);
+    renderWithQueryClient(<StudentArrivalsSection />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Mark No-Show' }));
+    const confirm = screen.getByRole('button', { name: 'Confirm No-Show' });
+    expect(confirm.hasAttribute('disabled')).toBe(true);
+    fireEvent.change(screen.getByLabelText('Reason'), { target: { value: '  Absent  ' } });
+    fireEvent.click(confirm);
+    await waitFor(() => expect(operationsApi.markBookingNoShow).toHaveBeenCalledWith('arr-2', 'Absent'));
+    await waitFor(() => expect(screen.queryByText('Mark No-Show')).toBeNull());
   });
 
   it('renders counts, student arrival rows, and required columns', async () => {

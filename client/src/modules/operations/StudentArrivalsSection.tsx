@@ -13,6 +13,7 @@ import {
 import { ArrivalFilter, ArrivalStatus } from './operationsApi';
 import { useCheckOutMutation } from './useCheckOutMutation';
 import { useTodayArrivals } from './useTodayArrivals';
+import { MarkNoShow } from './MarkNoShow';
 
 interface ApiErrorShape {
   response?: {
@@ -344,6 +345,9 @@ export const StudentArrivalsSection: React.FC = () => {
                     </div>
                   </td>
                   <td className="py-3.5">
+                    {item.canMarkNoShow && (
+                      <MarkNoShow bookingId={item.id} reference={item.bookingReference} />
+                    )}
                     {item.bookingStatus === 'CHECKED_IN' && item.checkInId && (
                       <Button
                         type="button"
