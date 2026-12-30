@@ -8,12 +8,6 @@ import { Card } from '../../components/ui/Card';
 import { useAuth } from '../../context/AuthContext';
 import { cafeOrderService } from '../../services/cafeOrderService';
 import { StaffOperationsOverview } from '../../modules/operations/StaffOperationsOverview';
-import { BookingReferenceSearch } from '../../modules/operations/BookingReferenceSearch';
-import { MemberSearchSection } from '../../modules/operations/MemberSearchSection';
-import { UpcomingBookingsTable } from '../../modules/operations/UpcomingBookingsTable';
-import { StudentArrivalsSection } from '../../modules/operations/StudentArrivalsSection';
-import { OccupancySummarySection } from '../../modules/operations/OccupancySummarySection';
-import { AttendanceHistorySection } from '../../modules/operations/AttendanceHistorySection';
 
 const staffNav: NavItem[] = [
   { label: 'Front Desk', to: '/dashboard/staff', icon: LayoutDashboard },

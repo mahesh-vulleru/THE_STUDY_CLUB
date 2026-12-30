@@ -1,4 +1,5 @@
 import mongoose, { Document, Schema, Types } from 'mongoose';
+<<<<<<< HEAD
 import { CHECK_IN_STATUS } from '../constants/statuses';
 
 export interface ICheckIn extends Document {
@@ -17,6 +18,24 @@ export interface ICheckIn extends Document {
   checkedOutAt?: Date | null;
   durationMinutes?: number | null;
   status: string;
+=======
+
+export interface ICheckIn extends Document {
+  user: Types.ObjectId;
+  student?: Types.ObjectId;
+  booking?: Types.ObjectId;
+  space?: Types.ObjectId;
+  seat?: Types.ObjectId;
+  staff?: Types.ObjectId;
+  checkedInBy?: Types.ObjectId;
+  checkedOutBy?: Types.ObjectId;
+  status: string;
+  checkInTime: Date;
+  checkedInAt?: Date;
+  checkOutTime?: Date;
+  checkedOutAt?: Date;
+  notes?: string;
+>>>>>>> ce242946f8d50ddd4c535797a71d4bae208f2d74
   createdAt: Date;
   updatedAt: Date;
 }
@@ -28,6 +47,7 @@ const checkInSchema = new Schema<ICheckIn>(
     checkInTime: { type: Date, default: Date.now },
     checkOutTime: { type: Date },
     notes: { type: String, trim: true, default: '' },
+<<<<<<< HEAD
     student: { type: Schema.Types.ObjectId, ref: 'User', required: true, index: true },
     booking: { type: Schema.Types.ObjectId, ref: 'Booking', required: true, index: true },
     space: { type: Schema.Types.ObjectId, ref: 'Space', required: true, index: true },
@@ -43,10 +63,13 @@ const checkInSchema = new Schema<ICheckIn>(
       default: CHECK_IN_STATUS.ACTIVE,
       index: true,
     },
+=======
+>>>>>>> ce242946f8d50ddd4c535797a71d4bae208f2d74
   },
   { timestamps: true }
 );
 
+<<<<<<< HEAD
 // Atomic database enforcement against duplicate active check-ins per booking or student
 checkInSchema.index(
   { booking: 1 },
@@ -76,4 +99,6 @@ checkInSchema.index(
   }
 );
 
+=======
+>>>>>>> ce242946f8d50ddd4c535797a71d4bae208f2d74
 export const CheckIn = mongoose.model<ICheckIn>('CheckIn', checkInSchema);
