@@ -1,8 +1,9 @@
 import { NextFunction, Response } from 'express';
 import { ROLES } from '../constants/roles';
-import { BOOKING_STATUS, SUBSCRIPTION_STATUS } from '../constants/statuses';
+import { BOOKING_STATUS, SEAT_STATUS, SUBSCRIPTION_STATUS } from '../constants/statuses';
 import { AuthRequest } from '../middleware/authMiddleware';
 import { Booking } from '../models/Booking';
+import { Seat } from '../models/Seat';
 import { Subscription } from '../models/Subscription';
 import { User } from '../models/User';
 import { sendSuccess } from '../utils/apiResponse';
@@ -18,7 +19,15 @@ export const getOverviewStats = async (
     const tomorrowStart = new Date(todayStart);
     tomorrowStart.setDate(tomorrowStart.getDate() + 1);
 
-    const [activeStudents, activeSubscriptions, todayStudentRegistrations, pendingMembershipApprovals, todayBookings] =
+    const [
+      activeStudents,
+      activeSubscriptions,
+      todayStudentRegistrations,
+      pendingMembershipApprovals,
+      todayBookings,
+      usableSeats,
+      occupiedSeats,
+    ] =
       await Promise.all([
         User.countDocuments({
           role: ROLES.STUDENT,
@@ -38,7 +47,15 @@ export const getOverviewStats = async (
           startTime: { $gte: todayStart, $lt: tomorrowStart },
           status: { $ne: BOOKING_STATUS.CANCELLED },
         }),
+        Seat.countDocuments({
+          status: { $ne: SEAT_STATUS.MAINTENANCE },
+        }),
+        Seat.countDocuments({
+          status: SEAT_STATUS.OCCUPIED,
+        }),
       ]);
+
+    const workspaceOccupancy = usableSeats > 0 ? Math.round((occupiedSeats / usableSeats) * 100) : 0;
 
     return sendSuccess(res, 200, 'Admin overview stats fetched successfully.', {
       activeStudents,
@@ -46,6 +63,7 @@ export const getOverviewStats = async (
       todayStudentRegistrations,
       pendingMembershipApprovals,
       todayBookings,
+      workspaceOccupancy,
     });
   } catch (err) {
     next(err);
