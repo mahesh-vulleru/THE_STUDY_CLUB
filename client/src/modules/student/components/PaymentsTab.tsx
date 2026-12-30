@@ -34,6 +34,7 @@ const statusVariant = (status: string) => {
 
 export const PaymentsTab: React.FC = () => {
   const [payments, setPayments] = useState<StudentPaymentItem[]>([]);
+  const [statusFilter, setStatusFilter] = useState<'ALL' | 'PAID' | 'PENDING' | 'FAILED'>('ALL');
   const [tickets, setTickets] = useState<SupportTicketItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -177,6 +178,12 @@ export const PaymentsTab: React.FC = () => {
     return <ErrorState message={error} onRetry={loadPayments} />;
   }
 
+  const filteredPayments =
+    statusFilter === 'ALL' ? payments : payments.filter((p) => p.status === statusFilter);
+  const totalPaid = payments
+    .filter((p) => p.status === 'PAID')
+    .reduce((sum, p) => sum + p.amount, 0);
+
   return (
     <div className="space-y-6">
       <Card>
@@ -185,6 +192,7 @@ export const PaymentsTab: React.FC = () => {
             <h3 className="font-serif text-xl font-bold text-[#17251D]">Payments &amp; Receipts</h3>
             <p className="text-sm text-stone-600">
               View transaction history and download server-generated receipts.
+              {totalPaid > 0 ? ` · Total paid: ${formatCurrency(totalPaid)}` : ''}
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -212,21 +220,38 @@ export const PaymentsTab: React.FC = () => {
             />
           </div>
         ) : (
-          <div className="mt-6 overflow-x-auto">
-            <table className="w-full min-w-[680px] text-left text-sm">
-              <thead className="border-b border-stone-200 text-xs uppercase tracking-wider text-stone-500">
-                <tr>
-                  <th className="pb-2 pr-4">Date</th>
-                  <th className="pb-2 pr-4">Item</th>
-                  <th className="pb-2 pr-4">Amount</th>
-                  <th className="pb-2 pr-4">Method</th>
-                  <th className="pb-2 pr-4">Status</th>
-                  <th className="pb-2 pr-4">Reference</th>
-                  <th className="pb-2 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-stone-100">
-                {payments.map((p) => {
+          <>
+            <div className="mt-4 flex flex-wrap gap-1.5 text-xs font-medium">
+              {(['ALL', 'PAID', 'PENDING', 'FAILED'] as const).map((st) => (
+                <button
+                  key={st}
+                  type="button"
+                  onClick={() => setStatusFilter(st)}
+                  className={`rounded-full border px-3 py-1 cursor-pointer ${
+                    statusFilter === st
+                      ? 'border-[#26382B] bg-[#26382B] text-white'
+                      : 'border-stone-300 bg-white text-stone-600 hover:bg-stone-50'
+                  }`}
+                >
+                  {st}
+                </button>
+              ))}
+            </div>
+            <div className="mt-4 overflow-x-auto">
+              <table className="w-full min-w-[680px] text-left text-sm">
+                <thead className="border-b border-stone-200 text-xs uppercase tracking-wider text-stone-500">
+                  <tr>
+                    <th className="pb-2 pr-4">Date</th>
+                    <th className="pb-2 pr-4">Item</th>
+                    <th className="pb-2 pr-4">Amount</th>
+                    <th className="pb-2 pr-4">Method</th>
+                    <th className="pb-2 pr-4">Status</th>
+                    <th className="pb-2 pr-4">Reference</th>
+                    <th className="pb-2 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-stone-100">
+                  {filteredPayments.map((p) => {
                   const item =
                     p.subscription?.membership?.name ||
                     p.booking?.space?.name ||
@@ -285,6 +310,7 @@ export const PaymentsTab: React.FC = () => {
               </tbody>
             </table>
           </div>
+          </>
         )}
       </Card>
 
