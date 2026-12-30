@@ -5,6 +5,7 @@ import {
   Check,
   ClipboardList,
   Coffee,
+  Copy,
   Eye,
   MapPin,
   RefreshCw,
@@ -144,6 +145,19 @@ export const CafeIncomingOrdersPage: React.FC = () => {
   const [rejectionReason, setRejectionReason] = useState('');
   const [actionError, setActionError] = useState('');
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [copiedOrderId, setCopiedOrderId] = useState<string | null>(null);
+
+  const handleCopyOrderId = async (orderNumber: string) => {
+    try {
+      await navigator.clipboard.writeText(orderNumber);
+      setCopiedOrderId(orderNumber);
+      window.setTimeout(() => {
+        setCopiedOrderId((prev) => (prev === orderNumber ? null : prev));
+      }, 1500);
+    } catch {
+      setFeedback({ type: 'error', text: 'Could not copy order ID to clipboard.' });
+    }
+  };
 
   const { data, isLoading, isFetching, isError, error, refetch } = useQuery({
     queryKey: ['cafe-incoming-orders', statusTab, search],
@@ -426,8 +440,21 @@ export const CafeIncomingOrdersPage: React.FC = () => {
                   <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
                     <div className="space-y-1.5">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-mono text-sm font-bold text-[#17251D]">
+                        <span className="inline-flex items-center gap-1.5 font-mono text-sm font-bold text-[#17251D]">
                           #{order.orderNumber}
+                          <button
+                            type="button"
+                            onClick={() => handleCopyOrderId(order.orderNumber)}
+                            aria-label={`Copy order ID ${order.orderNumber}`}
+                            title="Copy order ID"
+                            className="rounded p-0.5 text-stone-400 transition-colors hover:bg-stone-100 hover:text-[#17251D]"
+                          >
+                            {copiedOrderId === order.orderNumber ? (
+                              <Check className="h-3.5 w-3.5 text-emerald-600" />
+                            ) : (
+                              <Copy className="h-3.5 w-3.5" />
+                            )}
+                          </button>
                         </span>
                         <Badge variant={getStatusVariant(order.status)}>{order.status}</Badge>
                         {isNew && (
