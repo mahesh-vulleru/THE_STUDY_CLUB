@@ -12,7 +12,10 @@ export const getOverviewStats = async (
   next: NextFunction
 ) => {
   try {
-    const [activeStudents, activeSubscriptions] = await Promise.all([
+    const todayStart = new Date();
+    todayStart.setHours(0, 0, 0, 0);
+
+    const [activeStudents, activeSubscriptions, todayStudentRegistrations] = await Promise.all([
       User.countDocuments({
         role: ROLES.STUDENT,
         isActive: true,
@@ -20,11 +23,16 @@ export const getOverviewStats = async (
       Subscription.countDocuments({
         status: SUBSCRIPTION_STATUS.ACTIVE,
       }),
+      User.countDocuments({
+        role: ROLES.STUDENT,
+        createdAt: { $gte: todayStart },
+      }),
     ]);
 
     return sendSuccess(res, 200, 'Admin overview stats fetched successfully.', {
       activeStudents,
       activeSubscriptions,
+      todayStudentRegistrations,
     });
   } catch (err) {
     next(err);
