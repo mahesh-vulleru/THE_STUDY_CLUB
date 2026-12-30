@@ -237,7 +237,10 @@ export const CafeOverviewDashboard: React.FC = () => {
                 </div>
               </div>
 
-              <div className="flex items-center gap-3.5 rounded-2xl border border-emerald-100 bg-white p-4 shadow-sm transition-transform hover:-translate-y-0.5">
+              <Link
+                to="/dashboard/cafe/orders"
+                className="flex items-center gap-3.5 rounded-2xl border border-emerald-100 bg-white p-4 shadow-sm transition-all hover:-translate-y-0.5 hover:border-emerald-300 hover:shadow-md"
+              >
                 <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
                   <TrendingUp className="h-5 w-5" />
                 </div>
@@ -247,7 +250,7 @@ export const CafeOverviewDashboard: React.FC = () => {
                     {formatCurrency(data.kpis.todayTotalSales)}
                   </p>
                 </div>
-              </div>
+              </Link>
 
               <div className="flex items-center gap-3.5 rounded-2xl border border-orange-100 bg-white p-4 shadow-sm transition-transform hover:-translate-y-0.5">
                 <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-orange-50 text-[#F47716]">
