@@ -1,15 +1,16 @@
 import { NextFunction, Response } from 'express';
 import { ROLES } from '../constants/roles';
-import { BOOKING_STATUS, SEAT_STATUS, SUBSCRIPTION_STATUS } from '../constants/statuses';
+import { BOOKING_STATUS, PAYMENT_STATUS, SEAT_STATUS, SUBSCRIPTION_STATUS } from '../constants/statuses';
 import { AuthRequest } from '../middleware/authMiddleware';
 import { Booking } from '../models/Booking';
+import { Payment } from '../models/Payment';
 import { Seat } from '../models/Seat';
 import { Subscription } from '../models/Subscription';
 import { User } from '../models/User';
 import { sendSuccess } from '../utils/apiResponse';
 
 export const getOverviewStats = async (
-  _req: AuthRequest,
+  req: AuthRequest,
   res: Response,
   next: NextFunction
 ) => {
@@ -19,6 +20,14 @@ export const getOverviewStats = async (
     const tomorrowStart = new Date(todayStart);
     tomorrowStart.setDate(tomorrowStart.getDate() + 1);
 
+    const rangeParam = typeof req.query.range === 'string' ? req.query.range : 'Last 7 Days';
+    const rangeStart = new Date(todayStart);
+    if (rangeParam === 'Last 30 Days') {
+      rangeStart.setDate(rangeStart.getDate() - 29);
+    } else if (rangeParam !== 'Today') {
+      rangeStart.setDate(rangeStart.getDate() - 6);
+    }
+
     const [
       activeStudents,
       activeSubscriptions,
@@ -27,6 +36,7 @@ export const getOverviewStats = async (
       todayBookings,
       usableSeats,
       occupiedSeats,
+      collectionsAgg,
     ] =
       await Promise.all([
         User.countDocuments({
@@ -53,9 +63,23 @@ export const getOverviewStats = async (
         Seat.countDocuments({
           status: SEAT_STATUS.OCCUPIED,
         }),
+        Payment.aggregate<{ total: number }>([
+          {
+            $match: {
+              status: PAYMENT_STATUS.PAID,
+              $or: [
+                { paidAt: { $gte: rangeStart } },
+                { paidAt: { $exists: false }, createdAt: { $gte: rangeStart } },
+                { paidAt: null, createdAt: { $gte: rangeStart } },
+              ],
+            },
+          },
+          { $group: { _id: null, total: { $sum: '$amount' } } },
+        ]),
       ]);
 
     const workspaceOccupancy = usableSeats > 0 ? Math.round((occupiedSeats / usableSeats) * 100) : 0;
+    const collections = collectionsAgg[0]?.total ?? 0;
 
     return sendSuccess(res, 200, 'Admin overview stats fetched successfully.', {
       activeStudents,
@@ -64,6 +88,7 @@ export const getOverviewStats = async (
       pendingMembershipApprovals,
       todayBookings,
       workspaceOccupancy,
+      collections,
     });
   } catch (err) {
     next(err);
