@@ -683,3 +683,17 @@ export const deleteNote = async (req: AuthRequest, res: Response, next: NextFunc
     next(err);
   }
 };
+
+export const extendBooking = async (req: AuthRequest, res: Response, next: NextFunction) => {
+  try {
+    if (!req.user?.id) return next(new AppError('Authentication required.', 401));
+    const booking = await studentService.extendStudentBooking(
+      req.user.id,
+      req.params.id,
+      req.body.extraHours ?? 1
+    );
+    return sendSuccess(res, 200, 'Booking extended successfully.', { booking });
+  } catch (err) {
+    next(err);
+  }
+};

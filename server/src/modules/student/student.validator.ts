@@ -222,3 +222,12 @@ export const noteIdParamSchema = z.object({
     id: z.string().regex(objectIdRegex, 'Invalid note ID'),
   }),
 });
+
+export const extendBookingSchema = z.object({
+  params: z.object({
+    id: z.string().regex(objectIdRegex, 'Invalid booking ID'),
+  }),
+  body: z.object({
+    extraHours: z.number().int().min(1).max(4).default(1),
+  }),
+});

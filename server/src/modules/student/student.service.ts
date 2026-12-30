@@ -1884,3 +1884,57 @@ export const deleteStudentNote = async (userId: string, id: string) => {
   if (!deleted) throw new AppError('Note not found.', 404);
   return { id: deleted._id.toString(), deleted: true };
 };
+
+export const extendStudentBooking = async (
+  userId: string,
+  bookingId: string,
+  extraHours: number
+) => {
+  const userObjectId = new Types.ObjectId(userId);
+  const booking = await Booking.findOne({ _id: bookingId, user: userObjectId });
+  if (!booking) throw new AppError('Booking not found.', 404);
+  if (
+    booking.status !== BOOKING_STATUS.CONFIRMED &&
+    booking.status !== BOOKING_STATUS.CHECKED_IN
+  ) {
+    throw new AppError('Only active bookings can be extended.', 400);
+  }
+  await assertActiveMembership(userObjectId);
+
+  const newEndTime = new Date(booking.endTime.getTime() + extraHours * 3600000);
+  const totalHours = (newEndTime.getTime() - booking.startTime.getTime()) / 3600000;
+  if (totalHours > 12) {
+    throw new AppError('A single booking cannot exceed 12 hours.', 400);
+  }
+
+  const [seatOverlap, userOverlap] = await Promise.all([
+    booking.seat
+      ? Booking.findOne({
+          _id: { $ne: booking._id },
+          seat: booking.seat,
+          status: { $in: [BOOKING_STATUS.CONFIRMED, BOOKING_STATUS.CHECKED_IN] },
+          startTime: { $lt: newEndTime },
+          endTime: { $gt: booking.endTime },
+        })
+      : Promise.resolve(null),
+    Booking.findOne({
+      _id: { $ne: booking._id },
+      user: userObjectId,
+      status: { $in: [BOOKING_STATUS.CONFIRMED, BOOKING_STATUS.CHECKED_IN] },
+      startTime: { $lt: newEndTime },
+      endTime: { $gt: booking.endTime },
+    }),
+  ]);
+
+  if (seatOverlap) throw new AppError('Seat is booked right after your slot.', 409);
+  if (userOverlap) throw new AppError('Extension overlaps with another booking.', 409);
+
+  booking.endTime = newEndTime;
+  await booking.save();
+
+  return {
+    id: booking._id.toString(),
+    reference: makeBookingRef(booking._id.toString()),
+    endTime: booking.endTime,
+  };
+};
