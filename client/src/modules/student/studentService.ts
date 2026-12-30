@@ -116,6 +116,13 @@ export const studentService = {
     return res.data.data.booking;
   },
 
+  async extendBooking(id: string, extraHours = 1): Promise<{ id: string; endTime: string }> {
+    const res = await apiClient.patch<
+      ApiEnvelope<{ booking: { id: string; endTime: string } }>
+    >(`/student/bookings/${id}/extend`, { extraHours });
+    return res.data.data.booking;
+  },
+
   async cancelBooking(id: string): Promise<{ id: string; reference: string; status: string }> {
     const res = await apiClient.delete<
       ApiEnvelope<{ booking: { id: string; reference: string; status: string } }>

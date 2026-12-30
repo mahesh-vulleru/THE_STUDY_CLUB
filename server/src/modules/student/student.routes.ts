@@ -18,6 +18,7 @@ import {
   createTicketSchema,
   createWaitlistSchema,
   eventIdParamSchema,
+  extendBookingSchema,
   lockerIdParamSchema,
   logPomodoroSchema,
   lostFoundIdParamSchema,
@@ -54,6 +55,7 @@ router.get('/seats/availability', validate(seatAvailabilitySchema), studentContr
 router.get('/bookings', studentController.getBookings);
 router.post('/bookings', validate(createBookingSchema), studentController.createBooking);
 router.patch('/bookings/:id', validate(rescheduleBookingSchema), studentController.rescheduleBooking);
+router.patch('/bookings/:id/extend', validate(extendBookingSchema), studentController.extendBooking);
 router.delete('/bookings/:id', validate(bookingIdParamSchema), studentController.cancelBooking);
 
 router.get('/payments', studentController.getPayments);

@@ -286,6 +286,22 @@ export const BookingsTab: React.FC<{ onChanged?: () => void }> = ({ onChanged })
     }
   };
 
+  const handleExtend = async (id: string) => {
+    setActionError(null);
+    setWaitlistMsg(null);
+    try {
+      await studentService.extendBooking(id, 1);
+      setWaitlistMsg('Booking extended by +1 hour!');
+      await Promise.all([loadSeats(), loadBookings()]);
+      onChanged?.();
+    } catch (err: unknown) {
+      setActionError(
+        (err as { response?: { data?: { message?: string } } })?.response?.data?.message ||
+          'Could not extend booking.'
+      );
+    }
+  };
+
   const handleReschedule = async (id: string) => {
     const s = SLOTS[rescheduleSlot];
     setActionError(null);
@@ -657,6 +673,13 @@ export const BookingsTab: React.FC<{ onChanged?: () => void }> = ({ onChanged })
                               <Users className="h-3.5 w-3.5" /> Invite
                             </Button>
                           )}
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => handleExtend(b.id)}
+                          >
+                            +1h
+                          </Button>
                           <Button
                             variant="outline"
                             size="sm"
