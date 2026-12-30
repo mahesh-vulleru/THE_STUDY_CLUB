@@ -15,6 +15,8 @@ import {
   User,
 } from 'lucide-react';
 import { DashboardShell, NavItem } from '../../components/layout/DashboardShell';
+import { Badge } from '../../components/ui/Badge';
+import { Card } from '../../components/ui/Card';
 import { useAuth } from '../../context/AuthContext';
 import { studentService } from '../../modules/student/studentService';
 import { StudentOverview } from '../../modules/student/types';
@@ -70,6 +72,44 @@ export const StudentDashboard: React.FC = () => {
   const [overview, setOverview] = useState<StudentOverview | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [todayCheckIn, setTodayCheckIn] = useState<{ checkedIn: boolean; time?: string }>({
+    checkedIn: false,
+  });
+  const [attendanceLoading, setAttendanceLoading] = useState(true);
+  const [attendanceError, setAttendanceError] = useState(false);
+
+  const loadTodayAttendance = useCallback(async () => {
+    setAttendanceLoading(true);
+    setAttendanceError(false);
+    try {
+      const data = await studentService.getAttendance();
+      const todayKey = new Date().toISOString().slice(0, 10);
+      const records = (data as { records?: Array<{ checkInTime?: string; date?: string; status?: string }> })?.records || [];
+      const match = records.find((r) => {
+        const dt = r.checkInTime || r.date;
+        return dt && new Date(dt).toISOString().slice(0, 10) === todayKey;
+      });
+      if (match) {
+        const rawTime = match.checkInTime || match.date;
+        setTodayCheckIn({
+          checkedIn: true,
+          time: rawTime
+            ? new Date(rawTime).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })
+            : undefined,
+        });
+      } else {
+        setTodayCheckIn({ checkedIn: false });
+      }
+    } catch {
+      setAttendanceError(true);
+    } finally {
+      setAttendanceLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadTodayAttendance();
+  }, [loadTodayAttendance]);
 
   const loadOverview = useCallback(async () => {
     setIsLoading(true);
@@ -139,13 +179,51 @@ export const StudentDashboard: React.FC = () => {
       ) : activeTab === 'profile' ? (
         <ProfileTab overview={overview} />
       ) : (
-        <OverviewTab
-          data={overview}
-          isLoading={isLoading}
-          error={error}
-          onRetry={loadOverview}
-          onNavigateTab={handleNavigateTab}
-        />
+        <>
+          <button
+            type="button"
+            onClick={() => handleNavigateTab('activity')}
+            className="mb-6 block w-full text-left group"
+          >
+            <Card className="flex flex-col gap-3 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#F47716]/40 hover:shadow-md sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex items-center gap-3">
+                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-orange-50 text-[#F47716]">
+                  <CalendarCheck className="h-5 w-5" />
+                </div>
+                <div>
+                  <p className="text-xs font-semibold uppercase tracking-wide text-stone-500">
+                    Today&apos;s Attendance
+                  </p>
+                  {attendanceLoading ? (
+                    <p className="text-sm text-stone-400">Loading attendance...</p>
+                  ) : attendanceError ? (
+                    <p className="text-sm text-red-600">Unable to load today&apos;s attendance.</p>
+                  ) : (
+                    <p className="text-sm font-medium text-[#28170F]">
+                      {todayCheckIn.checkedIn
+                        ? todayCheckIn.time
+                          ? `Checked in at ${todayCheckIn.time}`
+                          : 'Checked in today'
+                        : 'No check-in recorded today'}
+                    </p>
+                  )}
+                </div>
+              </div>
+              {!attendanceLoading && !attendanceError && (
+                <Badge variant={todayCheckIn.checkedIn ? 'success' : 'neutral'}>
+                  {todayCheckIn.checkedIn ? 'Checked In' : 'Not Checked In'}
+                </Badge>
+              )}
+            </Card>
+          </button>
+          <OverviewTab
+            data={overview}
+            isLoading={isLoading}
+            error={error}
+            onRetry={loadOverview}
+            onNavigateTab={handleNavigateTab}
+          />
+        </>
       )}
     </DashboardShell>
   );
