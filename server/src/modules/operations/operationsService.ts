@@ -15,6 +15,7 @@ import {
   SUBSCRIPTION_STATUS,
 } from '../../constants/statuses';
 import { AppError } from '../../utils/AppError';
+import { canMarkNoShow } from './noShowService';
 
 export interface OperationsSummary {
   todayTotalBookings: number;
@@ -98,6 +99,7 @@ export interface StudentArrivalItem {
   seatNumber: string | null;
   workspace: string;
   expectedArrivalTime: string;
+  canMarkNoShow: boolean;
   actualArrivalTime: string | null;
   arrivalStatus: ArrivalStatus;
   bookingStatus: string;
@@ -622,6 +624,7 @@ export const getTodayOperationsOverview = async (
       seatNumber: seatDoc?.seatCode || null,
       workspace: spaceDoc?.name || 'Study Space',
       expectedArrivalTime: new Date(booking.startTime).toISOString(),
+      canMarkNoShow: canMarkNoShow(booking.status, booking.endTime, now),
       actualArrivalTime,
       arrivalStatus,
       bookingStatus: booking.status,

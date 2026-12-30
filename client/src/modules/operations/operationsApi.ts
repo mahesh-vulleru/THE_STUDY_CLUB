@@ -1,5 +1,8 @@
 import apiClient from '../../services/api';
 
+export const markBookingNoShow = (bookingId: string, reason: string) =>
+  apiClient.patch(`/operations/bookings/${bookingId}/no-show`, { reason });
+
 export interface OperationsSummary {
   todayTotalBookings: number;
   upcomingBookings: number;
@@ -84,6 +87,7 @@ export interface StudentArrivalItem {
   seatNumber: string | null;
   workspace: string;
   expectedArrivalTime: string;
+  canMarkNoShow?: boolean;
   actualArrivalTime: string | null;
   arrivalStatus: ArrivalStatus;
   bookingStatus: string;
