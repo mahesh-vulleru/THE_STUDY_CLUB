@@ -1,8 +1,19 @@
-import React from 'react';
-import { LayoutDashboard, Users, Building2, CreditCard, ShieldCheck, Settings } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import {
+  LayoutDashboard,
+  Users,
+  UserPlus,
+  Building2,
+  CreditCard,
+  ShieldCheck,
+  Settings,
+  BadgeCheck,
+} from 'lucide-react';
 import { DashboardShell, NavItem } from '../../components/layout/DashboardShell';
 import { Card } from '../../components/ui/Card';
 import { Badge } from '../../components/ui/Badge';
+import { apiClient } from '../../services/api';
 
 const adminNav: NavItem[] = [
   { label: 'Overview', to: '/dashboard/admin', icon: LayoutDashboard },
@@ -13,8 +24,155 @@ const adminNav: NavItem[] = [
   { label: 'Settings', to: '/dashboard/admin', icon: Settings },
 ];
 
-export const AdminDashboard: React.FC = () => (
-  <DashboardShell title="Admin Control Center" roleLabel="Administrator" navItems={adminNav}>
+type DateRange = 'Today' | 'Last 7 Days' | 'Last 30 Days';
+const dateRanges: DateRange[] = ['Today', 'Last 7 Days', 'Last 30 Days'];
+
+export const AdminDashboard: React.FC = () => {
+  const [selectedRange, setSelectedRange] = useState<DateRange>('Last 7 Days');
+  const [activeStudents, setActiveStudents] = useState<number | null>(null);
+  const [activeSubscriptions, setActiveSubscriptions] = useState<number | null>(null);
+  const [todayRegistrations, setTodayRegistrations] = useState<number | null>(null);
+  const [pendingApprovals, setPendingApprovals] = useState<number | null>(null);
+  const [todayBookings, setTodayBookings] = useState<number | null>(null);
+  const [loadingStats, setLoadingStats] = useState<boolean>(true);
+  const [statsError, setStatsError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let isMounted = true;
+    const fetchOverviewStats = async () => {
+      try {
+        setLoadingStats(true);
+        setStatsError(null);
+        const res = await apiClient.get('/admin/overview');
+        if (isMounted) {
+          setActiveStudents(res.data?.data?.activeStudents ?? 0);
+          setActiveSubscriptions(res.data?.data?.activeSubscriptions ?? 0);
+          setTodayRegistrations(res.data?.data?.todayStudentRegistrations ?? 0);
+          setPendingApprovals(res.data?.data?.pendingMembershipApprovals ?? 0);
+          setTodayBookings(res.data?.data?.todayBookings ?? 0);
+        }
+      } catch {
+        if (isMounted) {
+          setStatsError('Unable to load overview stats.');
+        }
+      } finally {
+        if (isMounted) {
+          setLoadingStats(false);
+        }
+      }
+    };
+
+    fetchOverviewStats();
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
+  return (
+    <DashboardShell title="Admin Control Center" roleLabel="Administrator" navItems={adminNav}>
+      <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h2 className="font-serif text-2xl font-bold text-[#17251D]">Overview</h2>
+          <p className="mt-1 text-sm text-stone-600">
+            Monitor platform operations, user roles, revenue, and system audit activity.
+          </p>
+        </div>
+        <div
+          className="inline-flex rounded-lg border border-stone-200 bg-white p-1"
+          role="group"
+          aria-label="Date range"
+        >
+          {dateRanges.map((range) => {
+            const isSelected = selectedRange === range;
+            return (
+              <button
+                key={range}
+                type="button"
+                onClick={() => setSelectedRange(range)}
+                aria-pressed={isSelected}
+                className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+                  isSelected
+                    ? 'bg-[#17251D] text-white'
+                    : 'text-stone-600 hover:bg-stone-100 hover:text-[#17251D]'
+                }`}
+              >
+                {range}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+      <div className="mb-6 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
+        <Card>
+          <Badge variant="forest">Live Metric</Badge>
+          <p className="mt-3 text-sm font-medium text-stone-600">Active Students</p>
+          {loadingStats ? (
+            <p className="mt-1 text-2xl font-bold text-stone-400">Loading...</p>
+          ) : statsError ? (
+            <p className="mt-1 text-sm text-red-600">{statsError}</p>
+          ) : (
+            <p className="mt-1 font-serif text-3xl font-bold text-[#17251D]">{activeStudents}</p>
+          )}
+        </Card>
+        <Card>
+          <Badge variant="gold">Live Metric</Badge>
+          <p className="mt-3 text-sm font-medium text-stone-600">Active Subscriptions</p>
+          {loadingStats ? (
+            <p className="mt-1 text-2xl font-bold text-stone-400">Loading...</p>
+          ) : statsError ? (
+            <p className="mt-1 text-sm text-red-600">{statsError}</p>
+          ) : (
+            <p className="mt-1 font-serif text-3xl font-bold text-[#17251D]">{activeSubscriptions}</p>
+          )}
+        </Card>
+        <Card>
+          <Badge variant="neutral">Live Metric</Badge>
+          <p className="mt-3 text-sm font-medium text-stone-600">Today&apos;s Bookings</p>
+          {loadingStats ? (
+            <p className="mt-1 text-2xl font-bold text-stone-400">Loading...</p>
+          ) : statsError ? (
+            <p className="mt-1 text-sm text-red-600">{statsError}</p>
+          ) : (
+            <p className="mt-1 font-serif text-3xl font-bold text-[#17251D]">{todayBookings}</p>
+          )}
+        </Card>
+        <Card>
+          <div className="flex items-center justify-between">
+            <Badge variant="forest">Today</Badge>
+            <UserPlus className="h-4 w-4 text-[#B89550]" />
+          </div>
+          <p className="mt-3 text-sm font-medium text-stone-600">Today&apos;s Student Registrations</p>
+          {loadingStats ? (
+            <p className="mt-1 text-2xl font-bold text-stone-400">Loading...</p>
+          ) : statsError ? (
+            <p className="mt-1 text-sm text-red-600">{statsError}</p>
+          ) : (
+            <p className="mt-1 font-serif text-3xl font-bold text-[#17251D]">
+              {todayRegistrations ?? 0}
+            </p>
+          )}
+        </Card>
+        <Link to="/dashboard/admin" className="block group">
+          <Card className="h-full transition-all duration-200 hover:-translate-y-0.5 hover:border-[#F47716]/40 hover:shadow-md">
+            <div className="flex items-center justify-between">
+              <Badge variant={(pendingApprovals ?? 0) > 0 ? 'warning' : 'forest'}>
+                {(pendingApprovals ?? 0) > 0 ? 'Action Needed' : 'All Clear'}
+              </Badge>
+              <BadgeCheck className="h-4 w-4 text-[#F47716]" />
+            </div>
+            <p className="mt-3 text-sm font-medium text-stone-600">Pending Membership Approvals</p>
+            {loadingStats ? (
+              <p className="mt-1 text-2xl font-bold text-stone-400">Loading...</p>
+            ) : statsError ? (
+              <p className="mt-1 text-sm text-red-600">{statsError}</p>
+            ) : (
+              <p className="mt-1 font-serif text-3xl font-bold text-[#17251D]">
+                {pendingApprovals ?? 0}
+              </p>
+            )}
+          </Card>
+        </Link>
+      </div>
     <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
       <Card>
         <Badge variant="forest">Foundation Shell</Badge>
@@ -37,6 +195,7 @@ export const AdminDashboard: React.FC = () => (
           Connects to AuditLog model for security &amp; compliance tracking.
         </p>
       </Card>
-    </div>
-  </DashboardShell>
-);
+      </div>
+    </DashboardShell>
+  );
+};

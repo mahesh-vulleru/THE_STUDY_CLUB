@@ -114,9 +114,9 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
           variant="ghost"
           size="sm"
           className="mt-4 self-start px-0"
-          onClick={() => onNavigateTab('profile')}
+          onClick={() => onNavigateTab('membership')}
         >
-          View account <ArrowRight className="h-3.5 w-3.5" />
+          Manage plan <ArrowRight className="h-3.5 w-3.5" />
         </Button>
       </Card>
 
@@ -153,6 +153,14 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
             </>
           )}
         </div>
+        <Button
+          variant="ghost"
+          size="sm"
+          className="mt-4 self-start px-0"
+          onClick={() => onNavigateTab('bookings')}
+        >
+          Book or view seats <ArrowRight className="h-3.5 w-3.5" />
+        </Button>
       </Card>
 
       {/* Recent Payment Card */}
@@ -188,6 +196,14 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
             </>
           )}
         </div>
+        <Button
+          variant="ghost"
+          size="sm"
+          className="mt-4 self-start px-0"
+          onClick={() => onNavigateTab('payments')}
+        >
+          View payments <ArrowRight className="h-3.5 w-3.5" />
+        </Button>
       </Card>
 
       {/* Attendance Summary Card */}
@@ -228,6 +244,14 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
         <p className="mt-1 text-sm text-stone-600">
           Booking reminders, expiry alerts, and announcements.
         </p>
+        <Button
+          variant="ghost"
+          size="sm"
+          className="mt-4 self-start px-0"
+          onClick={() => onNavigateTab('activity')}
+        >
+          View alerts <ArrowRight className="h-3.5 w-3.5" />
+        </Button>
       </Card>
     </div>
   );

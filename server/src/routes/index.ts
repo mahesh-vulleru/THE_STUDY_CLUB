@@ -1,5 +1,10 @@
 import { Router } from 'express';
 import authRoutes from './authRoutes';
+import adminRoutes from './adminRoutes';
+import cafeCategoryRoutes from './cafeCategoryRoutes';
+import cafeInventoryRoutes from './cafeInventoryRoutes';
+import cafeMenuItemRoutes from './cafeMenuItemRoutes';
+import cafeOrderRoutes from './cafeOrderRoutes';
 import cafeRoutes from './cafeRoutes';
 import healthRoutes from './healthRoutes';
 import publicRoutes from './publicRoutes';
@@ -12,6 +17,11 @@ const router = Router();
 
 router.use('/', healthRoutes);
 router.use('/auth', authRoutes);
+router.use('/admin', adminRoutes);
+router.use('/cafe/categories', cafeCategoryRoutes);
+router.use('/cafe/inventory', cafeInventoryRoutes);
+router.use('/cafe/items', cafeMenuItemRoutes);
+router.use('/cafe/orders', cafeOrderRoutes);
 router.use('/cafe', cafeRoutes);
 router.use('/users', userRoutes);
 router.use('/student', studentRoutes);
