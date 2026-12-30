@@ -14,6 +14,7 @@ import { Badge } from '../../components/ui/Badge';
 import { cafeOrderService } from '../../services/cafeOrderService';
 import { ManagerOverview } from './ManagerOverview';
 import { ZoneOccupancy } from './ZoneOccupancy';
+import { ActiveCheckIns } from './ActiveCheckIns';
 
 const managerNav: NavItem[] = [
   { label: 'Operations Overview', to: '/dashboard/manager', icon: LayoutDashboard },
@@ -63,6 +64,7 @@ export const ManagerDashboard: React.FC = () => {
       </div>
 
       <ZoneOccupancy />
+      <ActiveCheckIns />
 
       <Card>
         <Badge variant="gold">Module Slot</Badge>
