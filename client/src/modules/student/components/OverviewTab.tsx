@@ -92,7 +92,34 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
     return <ErrorState message={error || 'Unable to load dashboard overview.'} onRetry={onRetry} />;
   }
 
+  const daysLeft = data.membership
+    ? Math.ceil((new Date(data.membership.endDate).getTime() - Date.now()) / 86400000)
+    : null;
+  const showExpiryAlert =
+    data.membership &&
+    (data.membership.status === 'EXPIRED' ||
+      (data.membership.status === 'ACTIVE' && daysLeft !== null && daysLeft <= 7));
+
   return (
+    <div className="space-y-5">
+      {showExpiryAlert && data.membership && (
+        <div
+          className={`flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-3 text-sm ${
+            data.membership.status === 'EXPIRED'
+              ? 'border-red-200 bg-red-50 text-red-800'
+              : 'border-amber-200 bg-amber-50 text-amber-900'
+          }`}
+        >
+          <span className="font-medium">
+            {data.membership.status === 'EXPIRED'
+              ? 'Your membership has expired. Renew to unlock seat and locker bookings.'
+              : `Your membership expires in ${Math.max(0, daysLeft || 0)} day(s). Renew early to avoid interruption.`}
+          </span>
+          <Button size="sm" variant="secondary" onClick={() => onNavigateTab('membership')}>
+            Renew Now
+          </Button>
+        </div>
+      )}
     <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
       {/* Membership Card */}
       <Card hover className="flex flex-col justify-between">
@@ -270,6 +297,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
           View alerts <ArrowRight className="h-3.5 w-3.5" />
         </Button>
       </Card>
+    </div>
     </div>
   );
 };
