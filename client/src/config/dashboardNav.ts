@@ -30,8 +30,7 @@ export interface DashboardNavGroup {
 
 /**
  * Single source of truth for dashboard navigation.
- * Only routes with implemented pages are listed here (zero dead links).
- * Scoped by active dashboard area so each dashboard stays clean and focused.
+ * Every link stays strictly within its own dashboard URL prefix.
  */
 export const DASHBOARD_NAV_GROUPS: DashboardNavGroup[] = [
   {
@@ -62,9 +61,9 @@ export const DASHBOARD_NAV_GROUPS: DashboardNavGroup[] = [
     allowedRoles: ['SUPER_ADMIN', 'ADMIN'],
     items: [
       { label: 'Admin Overview', to: '/dashboard/admin', icon: Shield },
-      { label: 'Manager Operations', to: '/dashboard/manager', icon: Briefcase },
-      { label: 'Staff Operations', to: '/dashboard/staff', icon: UserCheck },
-      { label: 'Café Management', to: '/dashboard/cafe', icon: Coffee },
+      { label: 'Manager Operations', to: '/dashboard/admin/managers', icon: Briefcase },
+      { label: 'Staff Management', to: '/dashboard/admin/staff', icon: UserCheck },
+      { label: 'Café Management', to: '/dashboard/admin/cafe', icon: Coffee },
     ],
   },
   {
@@ -73,8 +72,8 @@ export const DASHBOARD_NAV_GROUPS: DashboardNavGroup[] = [
     allowedRoles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER'],
     items: [
       { label: 'Operations Overview', to: '/dashboard/manager', icon: Briefcase },
-      { label: 'Staff Operations', to: '/dashboard/staff', icon: UserCheck },
-      { label: 'Café Monitoring', to: '/dashboard/cafe', icon: Coffee },
+      { label: 'Staff Management', to: '/dashboard/manager/staff', icon: UserCheck },
+      { label: 'Café Monitoring', to: '/dashboard/manager/cafe', icon: Coffee },
     ],
   },
   {
@@ -83,7 +82,7 @@ export const DASHBOARD_NAV_GROUPS: DashboardNavGroup[] = [
     allowedRoles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'STAFF'],
     items: [
       { label: 'Staff Overview', to: '/dashboard/staff', icon: UserCheck },
-      { label: 'Café Orders', to: '/dashboard/cafe/orders', icon: ClipboardList },
+      { label: 'Assigned Deliveries', to: '/dashboard/staff/deliveries', icon: ClipboardList },
     ],
   },
 ];
