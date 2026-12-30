@@ -20,6 +20,33 @@ import {
 
 const toDateInput = (d: Date) => d.toISOString().slice(0, 10);
 
+const downloadBookingIcs = (b: StudentBookingItem) => {
+  const fmt = (iso: string) =>
+    new Date(iso).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z');
+  const loc = `${b.space?.name || 'Study Club'}${b.seat ? ` - Seat ${b.seat.seatCode}` : ''}`;
+  const ics = [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//The Study Club//Student Dashboard//EN',
+    'BEGIN:VEVENT',
+    `UID:${b.id}@thestudyclub`,
+    `DTSTART:${fmt(b.startTime)}`,
+    `DTEND:${fmt(b.endTime)}`,
+    `SUMMARY:Study Session (${b.reference})`,
+    `LOCATION:${loc}`,
+    'END:VEVENT',
+    'END:VCALENDAR',
+  ].join('\r\n');
+  const url = URL.createObjectURL(new Blob([ics], { type: 'text/calendar' }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `${b.reference}.ics`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+};
+
 const SLOTS = [
   { label: '07:00 – 11:00', start: '07:00', end: '11:00' },
   { label: '11:00 – 15:00', start: '11:00', end: '15:00' },
@@ -678,6 +705,14 @@ export const BookingsTab: React.FC<{ onChanged?: () => void }> = ({ onChanged })
                               <Users className="h-3.5 w-3.5" /> Invite
                             </Button>
                           )}
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => downloadBookingIcs(b)}
+                            aria-label="Add booking to calendar"
+                          >
+                            <CalendarPlus className="h-3.5 w-3.5" /> .ics
+                          </Button>
                           <Button
                             variant="outline"
                             size="sm"
