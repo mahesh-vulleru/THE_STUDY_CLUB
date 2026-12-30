@@ -33,6 +33,7 @@ export const AdminDashboard: React.FC = () => {
   const [activeSubscriptions, setActiveSubscriptions] = useState<number | null>(null);
   const [todayRegistrations, setTodayRegistrations] = useState<number | null>(null);
   const [pendingApprovals, setPendingApprovals] = useState<number | null>(null);
+  const [todayBookings, setTodayBookings] = useState<number | null>(null);
   const [loadingStats, setLoadingStats] = useState<boolean>(true);
   const [statsError, setStatsError] = useState<string | null>(null);
 
@@ -48,6 +49,7 @@ export const AdminDashboard: React.FC = () => {
           setActiveSubscriptions(res.data?.data?.activeSubscriptions ?? 0);
           setTodayRegistrations(res.data?.data?.todayStudentRegistrations ?? 0);
           setPendingApprovals(res.data?.data?.pendingMembershipApprovals ?? 0);
+          setTodayBookings(res.data?.data?.todayBookings ?? 0);
         }
       } catch {
         if (isMounted) {
@@ -121,6 +123,17 @@ export const AdminDashboard: React.FC = () => {
             <p className="mt-1 text-sm text-red-600">{statsError}</p>
           ) : (
             <p className="mt-1 font-serif text-3xl font-bold text-[#17251D]">{activeSubscriptions}</p>
+          )}
+        </Card>
+        <Card>
+          <Badge variant="neutral">Live Metric</Badge>
+          <p className="mt-3 text-sm font-medium text-stone-600">Today&apos;s Bookings</p>
+          {loadingStats ? (
+            <p className="mt-1 text-2xl font-bold text-stone-400">Loading...</p>
+          ) : statsError ? (
+            <p className="mt-1 text-sm text-red-600">{statsError}</p>
+          ) : (
+            <p className="mt-1 font-serif text-3xl font-bold text-[#17251D]">{todayBookings}</p>
           )}
         </Card>
         <Card>
