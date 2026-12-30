@@ -5,7 +5,19 @@ const objectIdRegex = /^[0-9a-fA-F]{24}$/;
 export const listCafeOrdersSchema = z.object({
   query: z.object({
     status: z
-      .enum(['NEW', 'ACCEPTED', 'REJECTED', 'ACTIVE', 'COMPLETED', 'CANCELLED', 'ALL'])
+      .enum([
+        'NEW',
+        'ACCEPTED',
+        'REJECTED',
+        'PREPARING',
+        'READY',
+        'OUT_FOR_DELIVERY',
+        'DELIVERED',
+        'ACTIVE',
+        'COMPLETED',
+        'CANCELLED',
+        'ALL',
+      ])
       .optional(),
     search: z.string().trim().max(100).optional(),
     page: z.coerce.number().int().min(1).optional(),
