@@ -15,6 +15,7 @@ import { cafeOrderService } from '../../services/cafeOrderService';
 import { ManagerOverview } from './ManagerOverview';
 import { ZoneOccupancy } from './ZoneOccupancy';
 import { ActiveCheckIns } from './ActiveCheckIns';
+import { ArrivalMonitoring } from './ArrivalMonitoring';
 
 const managerNav: NavItem[] = [
   { label: 'Operations Overview', to: '/dashboard/manager', icon: LayoutDashboard },
@@ -63,6 +64,7 @@ export const ManagerDashboard: React.FC = () => {
         <ManagerOverview />
       </div>
 
+      <ArrivalMonitoring />
       <ZoneOccupancy />
       <ActiveCheckIns />
 
