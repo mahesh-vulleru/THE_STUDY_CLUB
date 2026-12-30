@@ -4,6 +4,7 @@ export { Subscription } from './Subscription';
 export { Space } from './Space';
 export { Seat } from './Seat';
 export { Booking } from './Booking';
+export { CheckIn } from './CheckIn';
 export { Payment } from './Payment';
 export { Notification } from './Notification';
 export { Event } from './Event';
